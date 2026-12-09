@@ -57,6 +57,17 @@ const formatDate = (dateStr: string) => {
 // 版本更新历史
 const VERSION_UPDATES: VersionUpdate[] = [
   {
+    version: '2.39.0',
+    title: '海报评分角标改到右上角',
+    date: formatDate('2026-12-09'),
+    features: [
+      '海报评分改成和 App 一样的右上角角标：深色小片配金色数字，去掉原来的右下角星星小字，远看也醒目；首页、分类页、搜索结果、收藏里的海报统一生效。',
+      '首页的源站内容行也带上评分了：豆瓣分优先，没有豆瓣分时用源站自己的评分补位，没分的海报不显示角标。',
+    ],
+    fixes: [],
+    breaking: [],
+  },
+  {
     version: '2.38.2',
     title: '站点图标只保留红尾巴',
     date: formatDate('2026-10-31'),

@@ -21,7 +21,7 @@ interface MediaPosterCardProps {
   topRightLabel?: string
   /** 右上角标签配色方案（不传则使用默认黄色） */
   topRightLabelColorScheme?: SourceColorScheme
-  /** 评分 (0-10) - 显示在右下角 */
+  /** 评分 (0-10) - 显示在右上角（深色底 + 金色数字角标，与 App 端一致） */
   rating?: number
   /**
    * hover 效果：default 为站内通用（图片放大 + 播放遮罩）；
@@ -105,9 +105,10 @@ export function MediaPosterCard({
             )}
 
             {rating !== undefined && rating > 0 && (
-              <div className="absolute bottom-1 right-1 flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-bold text-yellow-400 transition-opacity duration-300 group-hover:opacity-0">
-                <span>★</span>
-                <span>{rating.toFixed(1)}</span>
+              <div
+                className={`absolute right-1 ${topRightLabel ? 'top-8' : 'top-1'} rounded-md bg-black/65 px-1.5 py-1 text-[11px] font-bold leading-none text-yellow-400 shadow-sm backdrop-blur-[2px] transition-opacity duration-300 group-hover:opacity-0`}
+              >
+                {rating.toFixed(1)}
               </div>
             )}
           </AspectRatio>

@@ -14,6 +14,14 @@ import { useIsMobile } from '@/shared/hooks/use-mobile'
 import { buildCmsPlayPath } from '@/shared/lib/routes'
 import type { VideoItem } from '@tgys/cms-core'
 
+/** 评分取值：豆瓣分优先，缺失时用源站自身评分补位（与 App 端角标口径一致） */
+function pickRating(item: VideoItem): number | undefined {
+  const douban = Number.parseFloat(String(item.vod_douban_score ?? ''))
+  if (Number.isFinite(douban) && douban > 0) return douban
+  const own = Number.parseFloat(String(item.vod_score ?? ''))
+  return Number.isFinite(own) && own > 0 ? own : undefined
+}
+
 interface CmsMediaCarouselProps {
   /** 板块标题 */
   title: string
@@ -113,6 +121,7 @@ export function CmsMediaCarousel({ title, items, loading = false }: CmsMediaCaro
                   title={item.vod_name}
                   year={item.vod_year}
                   topRightLabel={item.vod_remarks || undefined}
+                  rating={pickRating(item)}
                 />
               </CarouselItem>
             ))}

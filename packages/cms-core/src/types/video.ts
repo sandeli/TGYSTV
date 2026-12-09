@@ -17,6 +17,8 @@ export interface VideoItem {
   vod_play_url?: string
   /** 豆瓣评分 */
   vod_douban_score?: number | string
+  /** 源站自身评分（豆瓣分缺失时补位） */
+  vod_score?: number | string
   /** 归属源名称 */
   source_name?: string
   /** 归属源ID */
