@@ -799,18 +799,21 @@ export interface DoubanWallCategory {
   label: string
   type: 'movie' | 'tv'
   tag: string
+  /** 豆瓣 App 热播合集名；有则优先用合集名单（与网站首页、豆瓣 App 一致） */
+  collection?: string
 }
 
 /** 与网站首页 src/shared/lib/douban.ts 的 DOUBAN_CATEGORIES 逐项一致（顺序即展示顺序） */
 export const DOUBAN_WALL_CATEGORIES: DoubanWallCategory[] = [
-  { label: '热门电影', type: 'movie', tag: '热门' },
-  { label: '国产剧', type: 'tv', tag: '国产剧' },
-  { label: '韩剧', type: 'tv', tag: '韩剧' },
-  { label: '美剧', type: 'tv', tag: '美剧' },
-  { label: '日剧', type: 'tv', tag: '日剧' },
-  { label: '热门综艺', type: 'tv', tag: '综艺' },
+  { label: '热门电影', type: 'movie', tag: '热门', collection: 'movie_hot_gaia' },
+  { label: '国产剧', type: 'tv', tag: '国产剧', collection: 'tv_domestic' },
+  { label: '韩剧', type: 'tv', tag: '韩剧', collection: 'tv_korean' },
+  { label: '美剧', type: 'tv', tag: '美剧', collection: 'tv_american' },
+  { label: '日剧', type: 'tv', tag: '日剧', collection: 'tv_japanese' },
+  { label: '热门综艺', type: 'tv', tag: '综艺', collection: 'tv_variety_show' },
   // 豆瓣 tv 侧没有「动画」标签，动漫的官方标签是「日本动画」，用错恒返回空
-  { label: '热门动漫', type: 'tv', tag: '日本动画' },
+  { label: '热门动漫', type: 'tv', tag: '日本动画', collection: 'tv_animation' },
+  // 豆瓣高分 / 经典电影没有对应的 App 合集，继续用标签接口
   { label: '豆瓣高分', type: 'movie', tag: '豆瓣高分' },
   { label: '经典电影', type: 'movie', tag: '经典' },
 ]
@@ -848,51 +851,116 @@ export function mapDoubanSubjects(subjects: unknown[]): CmsRecord[] {
   return items
 }
 
+/** 豆瓣 App 热播合集条目 → 图片墙条目（与 mapDoubanSubjects 同形；未开分不带评分备注） */
+export function mapDoubanCollectionItems(rawItems: unknown[]): CmsRecord[] {
+  const items: CmsRecord[] = []
+  for (const raw of rawItems) {
+    const s = (raw ?? {}) as CmsRecord
+    const title = String(s.title ?? '').trim()
+    if (!title) continue
+    const pic = (s.pic ?? {}) as CmsRecord
+    const cover = String(pic.normal ?? '').trim()
+    const rating = (s.rating ?? {}) as CmsRecord
+    const value = typeof rating.value === 'number' ? rating.value : 0
+    items.push({
+      vod_id: encodeWallId(title),
+      vod_name: title,
+      vod_pic: cover
+        ? `${cover}@Referer=https://movie.douban.com/@User-Agent=${CMS_UA}`
+        : '',
+      vod_remarks: value > 0 ? `⭐ ${value}` : '',
+    })
+  }
+  return items
+}
+
 const wallCache = new Map<string, { at: number; items: CmsRecord[] }>()
 const WALL_CACHE_MS = 10 * 60_000
 const WALL_PAGE_LIMIT = 60
 
-/** 拉一页豆瓣分类墙（服务端直拉，遵循管理员的豆瓣数据代理设置：自定义前缀 / cmliussss 换域名） */
+/** 拉一页豆瓣 App 热播合集（服务端直拉并带豆瓣 Referer，rexxar 不带会被拒）；失败返回空 */
+async function fetchDoubanWallCollection(
+  category: DoubanWallCategory,
+  pg: number,
+): Promise<CmsRecord[]> {
+  const target =
+    `https://m.douban.com/rexxar/api/v2/subject_collection/${category.collection}/items` +
+    `?start=${(pg - 1) * WALL_PAGE_LIMIT}&count=${WALL_PAGE_LIMIT}`
+  try {
+    const res = await fetch(target, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+        Referer: 'https://m.douban.com/movie/',
+      },
+      signal: AbortSignal.timeout(8000),
+    })
+    if (!res.ok) return []
+    const data = (await res.json()) as { subject_collection_items?: unknown }
+    return mapDoubanCollectionItems(
+      Array.isArray(data.subject_collection_items) ? data.subject_collection_items : [],
+    )
+  } catch {
+    return []
+  }
+}
+
+/**
+ * 拉一页豆瓣分类墙：有 App 热播合集的分类先走合集名单（与网站首页、豆瓣 App 一致）；
+ * 合集拉不到时仅在第一页回退旧标签接口（遵循管理员的豆瓣数据代理设置），
+ * 翻页空页即名单到底，不混入标签名单。
+ */
 export async function fetchDoubanWall(
   db: D1Database,
   category: DoubanWallCategory,
   pg: number,
 ): Promise<CmsRecord[]> {
-  const cacheKey = `${category.type}:${category.tag}:${pg}`
+  const cacheKey = `${category.type}:${category.collection ?? category.tag}:${pg}`
   const cached = wallCache.get(cacheKey)
   if (cached && Date.now() - cached.at < WALL_CACHE_MS) return cached.items
 
-  const target =
-    `https://movie.douban.com/j/search_subjects?type=${category.type}` +
-    `&tag=${encodeURIComponent(category.tag)}&sort=recommend` +
-    `&page_limit=${WALL_PAGE_LIMIT}&page_start=${(pg - 1) * WALL_PAGE_LIMIT}`
-
-  let requestUrl = target
-  try {
-    const proxy = await readDoubanProxySettings(db)
-    if (proxy.dataType === 'custom' && proxy.dataUrl.trim()) {
-      requestUrl = `${proxy.dataUrl.trim()}${encodeURIComponent(target)}`
-    } else if (proxy.dataType === 'cmliussss-cdn-tencent') {
-      requestUrl = target.replace('movie.douban.com', 'movie.douban.cmliussss.net')
-    } else if (proxy.dataType === 'cmliussss-cdn-ali') {
-      requestUrl = target.replace('movie.douban.com', 'movie.douban.cmliussss.com')
+  let items: CmsRecord[] = []
+  if (category.collection) {
+    items = await fetchDoubanWallCollection(category, pg)
+    if (items.length === 0 && pg > 1) {
+      if (wallCache.size > 100) wallCache.clear()
+      wallCache.set(cacheKey, { at: Date.now(), items })
+      return items
     }
-  } catch {
-    // 读不到代理设置就直拉
   }
 
-  let items: CmsRecord[] = []
-  try {
-    const res = await fetch(requestUrl, {
-      headers: { 'User-Agent': CMS_UA, Referer: 'https://movie.douban.com/' },
-      signal: AbortSignal.timeout(8000),
-    })
-    if (res.ok) {
-      const data = (await res.json()) as { subjects?: unknown }
-      items = mapDoubanSubjects(Array.isArray(data.subjects) ? data.subjects : [])
+  if (items.length === 0) {
+    const target =
+      `https://movie.douban.com/j/search_subjects?type=${category.type}` +
+      `&tag=${encodeURIComponent(category.tag)}&sort=recommend` +
+      `&page_limit=${WALL_PAGE_LIMIT}&page_start=${(pg - 1) * WALL_PAGE_LIMIT}`
+
+    let requestUrl = target
+    try {
+      const proxy = await readDoubanProxySettings(db)
+      if (proxy.dataType === 'custom' && proxy.dataUrl.trim()) {
+        requestUrl = `${proxy.dataUrl.trim()}${encodeURIComponent(target)}`
+      } else if (proxy.dataType === 'cmliussss-cdn-tencent') {
+        requestUrl = target.replace('movie.douban.com', 'movie.douban.cmliussss.net')
+      } else if (proxy.dataType === 'cmliussss-cdn-ali') {
+        requestUrl = target.replace('movie.douban.com', 'movie.douban.cmliussss.com')
+      }
+    } catch {
+      // 读不到代理设置就直拉
     }
-  } catch {
-    items = []
+
+    try {
+      const res = await fetch(requestUrl, {
+        headers: { 'User-Agent': CMS_UA, Referer: 'https://movie.douban.com/' },
+        signal: AbortSignal.timeout(8000),
+      })
+      if (res.ok) {
+        const data = (await res.json()) as { subjects?: unknown }
+        items = mapDoubanSubjects(Array.isArray(data.subjects) ? data.subjects : [])
+      }
+    } catch {
+      items = []
+    }
   }
   if (wallCache.size > 100) wallCache.clear()
   wallCache.set(cacheKey, { at: Date.now(), items })

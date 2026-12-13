@@ -178,6 +178,29 @@ describe('豆瓣图片墙', () => {
       '经典电影',
     ])
     expect(DOUBAN_WALL_CATEGORIES.find(c => c.label === '热门动漫')?.tag).toBe('日本动画')
+    // 与网站首页一致：剧集/热门电影带豆瓣 App 热播合集名
+    const byLabel = new Map(DOUBAN_WALL_CATEGORIES.map(c => [c.label, c.collection]))
+    expect(byLabel.get('国产剧')).toBe('tv_domestic')
+    expect(byLabel.get('美剧')).toBe('tv_american')
+    expect(byLabel.get('热门电影')).toBe('movie_hot_gaia')
+    expect(byLabel.get('豆瓣高分')).toBeUndefined()
+  })
+  it('合集条目映射：海报取 pic.normal 带防盗链提示，未开分不带评分备注', async () => {
+    const { mapDoubanCollectionItems } = await import('./tvbox')
+    const items = mapDoubanCollectionItems([
+      {
+        title: '两京十五日',
+        rating: { value: 6.5 },
+        pic: { normal: 'https://img2.doubanio.com/s.jpg' },
+      },
+      { title: '云初令', rating: { value: 0 }, pic: { normal: 'https://img2.doubanio.com/s2.jpg' } },
+      { title: '' },
+    ])
+    expect(items).toHaveLength(2)
+    expect(items[0].vod_id).toBe('wall__两京十五日')
+    expect(String(items[0].vod_pic)).toContain('@Referer=https://movie.douban.com/')
+    expect(items[0].vod_remarks).toBe('⭐ 6.5')
+    expect(items[1].vod_remarks).toBe('')
   })
   it('墙 id 编解码', async () => {
     const { decodeWallTitle, encodeWallId } = await import('./tvbox')

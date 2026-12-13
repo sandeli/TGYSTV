@@ -57,6 +57,16 @@ const formatDate = (dateStr: string) => {
 // 版本更新历史
 const VERSION_UPDATES: VersionUpdate[] = [
   {
+    version: '2.40.1',
+    title: 'App 首页名单同步豆瓣热播',
+    date: formatDate('2026-12-13'),
+    features: [
+      'TGYSTV App 首页的豆瓣图片墙（国产剧、韩剧、美剧、日剧等）同步改走豆瓣 App 热播名单，与网站首页、豆瓣 App 三边一致；App 不用更新，重新打开首页就是新名单。',
+    ],
+    fixes: [],
+    breaking: [],
+  },
+  {
     version: '2.40.0',
     title: '首页名单与豆瓣 App 热播一致',
     date: formatDate('2026-12-13'),
