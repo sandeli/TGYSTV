@@ -859,7 +859,12 @@ export function mapDoubanCollectionItems(rawItems: unknown[]): CmsRecord[] {
     const title = String(s.title ?? '').trim()
     if (!title) continue
     const pic = (s.pic ?? {}) as CmsRecord
-    const cover = String(pic.normal ?? '').trim()
+    // 热门电影合集条目没有 pic，海报在 cover.url（m_ratio 大图归一到 s_ratio）
+    const coverObj = (s.cover ?? {}) as CmsRecord
+    const cover = (
+      String(pic.normal ?? '').trim() ||
+      String(coverObj.url ?? '').trim().replace('/m_ratio_poster/', '/s_ratio_poster/')
+    )
     const rating = (s.rating ?? {}) as CmsRecord
     const value = typeof rating.value === 'number' ? rating.value : 0
     items.push({

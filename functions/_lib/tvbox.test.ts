@@ -194,9 +194,15 @@ describe('豆瓣图片墙', () => {
         pic: { normal: 'https://img2.doubanio.com/s.jpg' },
       },
       { title: '云初令', rating: { value: 0 }, pic: { normal: 'https://img2.doubanio.com/s2.jpg' } },
+      {
+        title: '泥面人',
+        rating: { value: 7.1 },
+        cover: { url: 'https://img2.doubanio.com/view/photo/m_ratio_poster/public/p1.jpg' },
+      },
       { title: '' },
     ])
-    expect(items).toHaveLength(2)
+    expect(items).toHaveLength(3)
+    expect(String(items[2].vod_pic)).toContain('/s_ratio_poster/')
     expect(items[0].vod_id).toBe('wall__两京十五日')
     expect(String(items[0].vod_pic)).toContain('@Referer=https://movie.douban.com/')
     expect(items[0].vod_remarks).toBe('⭐ 6.5')

@@ -206,6 +206,22 @@ describe('parseDoubanCollectionItems', () => {
     ])
   })
 
+  it('热门电影合集条目无 pic 时海报回退 cover.url 并归一到 s_ratio', () => {
+    const items = parseDoubanCollectionItems({
+      subject_collection_items: [
+        {
+          id: '1',
+          title: '泥面人',
+          rating: { value: 7.1 },
+          cover: { url: 'https://img2.doubanio.com/view/photo/m_ratio_poster/public/p1.jpg' },
+        },
+      ],
+    })
+    expect(items[0].cover).toBe(
+      'https://img2.doubanio.com/view/photo/s_ratio_poster/public/p1.jpg',
+    )
+  })
+
   it('异常响应返回空数组', () => {
     expect(parseDoubanCollectionItems(null)).toEqual([])
     expect(parseDoubanCollectionItems({ code: 1287 })).toEqual([])

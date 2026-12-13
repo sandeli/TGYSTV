@@ -57,6 +57,16 @@ const formatDate = (dateStr: string) => {
 // 版本更新历史
 const VERSION_UPDATES: VersionUpdate[] = [
   {
+    version: '2.40.2',
+    title: '修复热门电影海报不显示',
+    date: formatDate('2026-12-13'),
+    features: [],
+    fixes: [
+      '热门电影板块海报恢复显示：该名单的海报字段与剧集名单不同，之前没取到图。网站首页与 App/TVBox 图片墙一并修复。',
+    ],
+    breaking: [],
+  },
+  {
     version: '2.40.1',
     title: 'App 首页名单同步豆瓣热播',
     date: formatDate('2026-12-13'),

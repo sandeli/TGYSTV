@@ -65,7 +65,8 @@ const FULL_PAGE_CHUNK = 20
 // - 内存缓存保留作第一层（同一会话内切页返回零延迟）
 // - 在途请求并发上限 3（信号量排队），避免 9 连发加重限流；单请求 8 秒超时、失败退避重试 1 次
 const CACHE_TTL_MS = 60 * 60 * 1000
-const STORAGE_PREFIX = 'tgys-douban-cache:'
+// v2：热门电影海报字段修复后换前缀，让存了无图名单的旧缓存立即失效
+const STORAGE_PREFIX = 'tgys-douban-cache:v2:'
 const REQUEST_TIMEOUT_MS = 8000
 const MAX_CONCURRENT_REQUESTS = 3
 
@@ -250,13 +251,20 @@ export function parseDoubanCollectionItems(data: unknown): DoubanSubject[] {
       const rating = (s.rating ?? {}) as Record<string, unknown>
       const value = typeof rating.value === 'number' ? rating.value : 0
       const pic = (s.pic ?? {}) as Record<string, unknown>
+      // 热门电影合集（movie_hot_gaia）的条目没有 pic，海报在 cover.url（m_ratio 大图，
+      // 归一到 s_ratio 小图与其它板块一致）；其余合集都是 pic.normal
+      const coverObj = (s.cover ?? {}) as Record<string, unknown>
+      const coverUrl = typeof coverObj.url === 'string' ? coverObj.url : ''
       const id = String(s.id ?? '')
       return {
         id,
         title: typeof s.title === 'string' ? s.title : '',
         // 未开分时 value 为 0，按无评分处理（不显示角标）
         rate: value > 0 ? String(value) : '',
-        cover: typeof pic.normal === 'string' ? pic.normal : '',
+        cover:
+          typeof pic.normal === 'string' && pic.normal
+            ? pic.normal
+            : coverUrl.replace('/m_ratio_poster/', '/s_ratio_poster/'),
         url: id ? `https://movie.douban.com/subject/${id}/` : '',
       }
     })
