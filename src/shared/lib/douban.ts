@@ -6,8 +6,10 @@ import { useSettingStore } from '@/shared/store/settingStore'
 
 /**
  * 豆瓣分类墙数据层
- * 数据来自豆瓣公开的 search_subjects 接口，经本站自带 /proxy 转发（绕过跨域与防盗链）。
- * 点击条目按片名去站内聚合搜索各源。
+ * 优先走豆瓣 App 同款热播合集接口（m.douban.com rexxar subject_collection，
+ * 与 App 里「热播剧集/热门电影」的名单一致）；合集拉不到时回退旧的
+ * search_subjects 标签接口。请求经本站自带 /proxy 转发（绕过跨域与防盗链，
+ * rexxar 需要豆瓣 Referer，由 /proxy 补上）。点击条目按片名去站内聚合搜索各源。
  */
 
 export interface DoubanSubject {
@@ -28,20 +30,23 @@ export interface DoubanCategory {
   label: string
   /** movie | tv */
   type: 'movie' | 'tv'
-  /** 豆瓣标签 */
+  /** 豆瓣标签（合集接口拉不到时的回退数据源；也用于分类整页路由） */
   tag: string
+  /** 豆瓣 App 热播合集名（subject_collection）；有则优先用合集名单，与 App 一致 */
+  collection?: string
 }
 
 /** 首页分类墙板块（顺序即展示顺序） */
 export const DOUBAN_CATEGORIES: DoubanCategory[] = [
-  { label: '热门电影', type: 'movie', tag: '热门' },
-  { label: '国产剧', type: 'tv', tag: '国产剧' },
-  { label: '韩剧', type: 'tv', tag: '韩剧' },
-  { label: '美剧', type: 'tv', tag: '美剧' },
-  { label: '日剧', type: 'tv', tag: '日剧' },
-  { label: '热门综艺', type: 'tv', tag: '综艺' },
+  { label: '热门电影', type: 'movie', tag: '热门', collection: 'movie_hot_gaia' },
+  { label: '国产剧', type: 'tv', tag: '国产剧', collection: 'tv_domestic' },
+  { label: '韩剧', type: 'tv', tag: '韩剧', collection: 'tv_korean' },
+  { label: '美剧', type: 'tv', tag: '美剧', collection: 'tv_american' },
+  { label: '日剧', type: 'tv', tag: '日剧', collection: 'tv_japanese' },
+  { label: '热门综艺', type: 'tv', tag: '综艺', collection: 'tv_variety_show' },
   // 豆瓣 tv 侧没有「动画」标签（官方标签列表里动漫叫「日本动画」），用错标签会恒返回空
-  { label: '热门动漫', type: 'tv', tag: '日本动画' },
+  { label: '热门动漫', type: 'tv', tag: '日本动画', collection: 'tv_animation' },
+  // 豆瓣高分 / 经典电影没有对应的 App 合集，继续用标签接口
   { label: '豆瓣高分', type: 'movie', tag: '豆瓣高分' },
   { label: '经典电影', type: 'movie', tag: '经典' },
 ]
@@ -116,7 +121,8 @@ const inflight = new Map<string, Promise<DoubanSubject[]>>()
 
 function cacheKey(category: DoubanCategory) {
   const proxy = doubanProxyConfig()
-  return `${category.type}:${category.tag}:${proxy.dataType}:${proxy.dataUrl}`
+  // 带合集名的板块用合集名作键：数据源切换后旧标签名单缓存自然失效
+  return `${category.type}:${category.collection ?? category.tag}:${proxy.dataType}:${proxy.dataUrl}`
 }
 
 function proxyUrlFromSettings(): string | undefined {
@@ -234,45 +240,87 @@ export function buildDoubanPosterUrl(
   }
 }
 
-/** 单次请求豆瓣一页（信号量 + 8 秒超时）：成功返回条目；失败或空结果返回 null（空多半是被限流，按失败处理） */
-async function requestSubjectsOnce(
-  category: DoubanCategory,
-  pageStart: number,
-  pageLimit: number,
-): Promise<DoubanSubject[] | null> {
-  const target =
-    `https://movie.douban.com/j/search_subjects?type=${category.type}` +
-    `&tag=${encodeURIComponent(category.tag)}&sort=recommend` +
-    `&page_limit=${pageLimit}&page_start=${pageStart}`
-  const url = buildDoubanDataRequestUrl(target, doubanProxyConfig(), proxyUrlFromSettings())
+/** 解析豆瓣 App 热播合集（rexxar subject_collection）响应为站内条目（纯函数，便于测试） */
+export function parseDoubanCollectionItems(data: unknown): DoubanSubject[] {
+  const raw = (data ?? {}) as { subject_collection_items?: unknown }
+  const list = Array.isArray(raw.subject_collection_items) ? raw.subject_collection_items : []
+  return list
+    .map(entry => {
+      const s = (entry ?? {}) as Record<string, unknown>
+      const rating = (s.rating ?? {}) as Record<string, unknown>
+      const value = typeof rating.value === 'number' ? rating.value : 0
+      const pic = (s.pic ?? {}) as Record<string, unknown>
+      const id = String(s.id ?? '')
+      return {
+        id,
+        title: typeof s.title === 'string' ? s.title : '',
+        // 未开分时 value 为 0，按无评分处理（不显示角标）
+        rate: value > 0 ? String(value) : '',
+        cover: typeof pic.normal === 'string' ? pic.normal : '',
+        url: id ? `https://movie.douban.com/subject/${id}/` : '',
+      }
+    })
+    .filter(item => item.id && item.title)
+}
 
+/** 带信号量与超时的 JSON 请求：失败返回 null */
+async function fetchJsonViaSlot(url: string): Promise<unknown> {
   await acquireSlot()
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
   try {
     const response = await fetch(url, { signal: controller.signal })
     if (!response.ok) return null
-    const data = (await response.json()) as { subjects?: unknown }
-    const subjects = Array.isArray(data.subjects) ? data.subjects : []
-    const items: DoubanSubject[] = subjects
-      .map(raw => {
-        const s = (raw ?? {}) as Record<string, unknown>
-        return {
-          id: String(s.id ?? ''),
-          title: typeof s.title === 'string' ? s.title : '',
-          rate: typeof s.rate === 'string' ? s.rate : '',
-          cover: typeof s.cover === 'string' ? s.cover : '',
-          url: typeof s.url === 'string' ? s.url : '',
-        }
-      })
-      .filter(item => item.id && item.title)
-    return items.length ? items : null
+    return await response.json()
   } catch {
     return null
   } finally {
     clearTimeout(timer)
     releaseSlot()
   }
+}
+
+/**
+ * 单次请求豆瓣一页：有 App 热播合集的板块先走合集接口（名单与豆瓣 App 一致，
+ * 必须经本站 /proxy 由服务端补豆瓣 Referer，镜像线路转发不了）；
+ * 合集拉不到时仅在第一页回退旧标签接口（整页翻页时空页即名单到底，不混入标签名单）。
+ * 失败或空结果返回 null（空多半是被限流，按失败处理）。
+ */
+async function requestSubjectsOnce(
+  category: DoubanCategory,
+  pageStart: number,
+  pageLimit: number,
+): Promise<DoubanSubject[] | null> {
+  if (category.collection) {
+    const target =
+      `https://m.douban.com/rexxar/api/v2/subject_collection/${category.collection}/items` +
+      `?start=${pageStart}&count=${pageLimit}`
+    const data = await fetchJsonViaSlot(buildProxyRequestUrl(target, proxyUrlFromSettings()))
+    const items = parseDoubanCollectionItems(data)
+    if (items.length) return items
+    if (pageStart > 0) return null
+  }
+
+  const target =
+    `https://movie.douban.com/j/search_subjects?type=${category.type}` +
+    `&tag=${encodeURIComponent(category.tag)}&sort=recommend` +
+    `&page_limit=${pageLimit}&page_start=${pageStart}`
+  const url = buildDoubanDataRequestUrl(target, doubanProxyConfig(), proxyUrlFromSettings())
+  const data = (await fetchJsonViaSlot(url)) as { subjects?: unknown } | null
+  const subjects = Array.isArray(data?.subjects) ? data.subjects : []
+  const items: DoubanSubject[] = subjects
+    .map(raw => {
+      const s = (raw ?? {}) as Record<string, unknown>
+      return {
+        id: String(s.id ?? ''),
+        title: typeof s.title === 'string' ? s.title : '',
+        rate: typeof s.rate === 'string' ? s.rate : '',
+        cover: typeof s.cover === 'string' ? s.cover : '',
+        url: typeof s.url === 'string' ? s.url : '',
+      }
+    })
+    .filter(item => item.id && item.title)
+  return items.length ? items : null
 }
 
 /** 实际请求豆瓣并写缓存：8 秒超时、失败退避重试 1 次；成功返回条目，彻底失败返回空数组 */

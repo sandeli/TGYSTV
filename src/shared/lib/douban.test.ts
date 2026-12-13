@@ -4,6 +4,7 @@ import {
   buildDoubanPosterUrl,
   DOUBAN_CATEGORIES,
   fetchDoubanCategory,
+  parseDoubanCollectionItems,
   resolveDoubanProxyConfig,
 } from './douban'
 import type { DoubanCategory } from './douban'
@@ -156,6 +157,58 @@ describe('DOUBAN_CATEGORIES', () => {
       type: 'tv',
       tag: '国产剧',
     })
+  })
+
+  it('剧集与热门电影板块带豆瓣 App 热播合集名（名单与 App 一致）', () => {
+    const byLabel = new Map(DOUBAN_CATEGORIES.map(x => [x.label, x.collection]))
+    expect(byLabel.get('热门电影')).toBe('movie_hot_gaia')
+    expect(byLabel.get('国产剧')).toBe('tv_domestic')
+    expect(byLabel.get('韩剧')).toBe('tv_korean')
+    expect(byLabel.get('美剧')).toBe('tv_american')
+    expect(byLabel.get('日剧')).toBe('tv_japanese')
+    expect(byLabel.get('热门综艺')).toBe('tv_variety_show')
+    expect(byLabel.get('热门动漫')).toBe('tv_animation')
+    // 无对应合集的板块继续走标签接口
+    expect(byLabel.get('豆瓣高分')).toBeUndefined()
+    expect(byLabel.get('经典电影')).toBeUndefined()
+  })
+})
+
+describe('parseDoubanCollectionItems', () => {
+  it('解析合集条目：评分 0 视为未开分、海报取 pic.normal', () => {
+    const items = parseDoubanCollectionItems({
+      subject_collection_items: [
+        {
+          id: '35235320',
+          title: '两京十五日',
+          rating: { value: 6.5 },
+          pic: { normal: 'https://img2.doubanio.com/s.jpg', large: 'https://img2.doubanio.com/m.jpg' },
+        },
+        { id: '2', title: '未开分新剧', rating: { value: 0 }, pic: { normal: 'https://img2.doubanio.com/s2.jpg' } },
+        { id: '', title: '坏条目' },
+      ],
+    })
+    expect(items).toEqual([
+      {
+        id: '35235320',
+        title: '两京十五日',
+        rate: '6.5',
+        cover: 'https://img2.doubanio.com/s.jpg',
+        url: 'https://movie.douban.com/subject/35235320/',
+      },
+      {
+        id: '2',
+        title: '未开分新剧',
+        rate: '',
+        cover: 'https://img2.doubanio.com/s2.jpg',
+        url: 'https://movie.douban.com/subject/2/',
+      },
+    ])
+  })
+
+  it('异常响应返回空数组', () => {
+    expect(parseDoubanCollectionItems(null)).toEqual([])
+    expect(parseDoubanCollectionItems({ code: 1287 })).toEqual([])
   })
 })
 

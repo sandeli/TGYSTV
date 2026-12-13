@@ -75,6 +75,8 @@ async function handleProxyRequest(targetUrl: string, timeoutMs: number): Promise
     // URL 格式已在上方校验，这里忽略
   }
   const isDoubanImage = hostname === 'doubanio.com' || hostname.endsWith('.doubanio.com')
+  // 豆瓣 App 热播合集接口（rexxar）：不带豆瓣 Referer 会被拒（invalid_request_1284）
+  const isDoubanRexxar = hostname === 'm.douban.com'
 
   // 豆瓣图片 CDN 防盗链：带上豆瓣自身 Referer + 图片 Accept 才能取图
   const headers: Record<string, string> = isDoubanImage
@@ -84,11 +86,18 @@ async function handleProxyRequest(targetUrl: string, timeoutMs: number): Promise
         Accept: 'image/jpeg,image/png,image/gif,*/*;q=0.8',
         Referer: 'https://movie.douban.com/',
       }
-    : {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-        Accept: 'application/json, text/plain, */*',
-      }
+    : isDoubanRexxar
+      ? {
+          'User-Agent':
+            'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+          Accept: 'application/json, text/plain, */*',
+          Referer: 'https://m.douban.com/movie/',
+        }
+      : {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+          Accept: 'application/json, text/plain, */*',
+        }
 
   if (!isDoubanImage) {
     return fetch(targetUrl, {

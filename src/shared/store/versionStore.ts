@@ -57,6 +57,17 @@ const formatDate = (dateStr: string) => {
 // 版本更新历史
 const VERSION_UPDATES: VersionUpdate[] = [
   {
+    version: '2.40.0',
+    title: '首页名单与豆瓣 App 热播一致',
+    date: formatDate('2026-12-13'),
+    features: [
+      '首页热门电影、国产剧、韩剧、美剧、日剧、热门综艺、热门动漫改用豆瓣 App 同款热播名单，顺序和新剧与 App 里看到的一致，不再是旧的标签推荐名单。',
+      '豆瓣高分、经典电影没有对应的 App 名单，保持原样；热播名单接口拉不到时自动回退旧名单，板块不会空。',
+    ],
+    fixes: [],
+    breaking: [],
+  },
+  {
     version: '2.39.0',
     title: '海报评分角标改到右上角',
     date: formatDate('2026-12-09'),
