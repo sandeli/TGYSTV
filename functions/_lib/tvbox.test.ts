@@ -170,7 +170,7 @@ describe('豆瓣图片墙', () => {
       '热门电影',
       '国产剧',
       '韩剧',
-      '美剧',
+      '欧美剧',
       '日剧',
       '热门综艺',
       '热门动漫',
@@ -181,7 +181,7 @@ describe('豆瓣图片墙', () => {
     // 与网站首页一致：剧集/热门电影带豆瓣 App 热播合集名
     const byLabel = new Map(DOUBAN_WALL_CATEGORIES.map(c => [c.label, c.collection]))
     expect(byLabel.get('国产剧')).toBe('tv_domestic')
-    expect(byLabel.get('美剧')).toBe('tv_american')
+    expect(byLabel.get('欧美剧')).toBe('tv_american')
     expect(byLabel.get('热门电影')).toBe('movie_hot_gaia')
     expect(byLabel.get('豆瓣高分')).toBeUndefined()
   })

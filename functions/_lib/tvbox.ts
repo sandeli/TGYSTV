@@ -808,7 +808,8 @@ export const DOUBAN_WALL_CATEGORIES: DoubanWallCategory[] = [
   { label: '热门电影', type: 'movie', tag: '热门', collection: 'movie_hot_gaia' },
   { label: '国产剧', type: 'tv', tag: '国产剧', collection: 'tv_domestic' },
   { label: '韩剧', type: 'tv', tag: '韩剧', collection: 'tv_korean' },
-  { label: '美剧', type: 'tv', tag: '美剧', collection: 'tv_american' },
+  // 豆瓣 tv_american 合集本身就是欧美混排，板块名按实际内容叫欧美剧
+  { label: '欧美剧', type: 'tv', tag: '美剧', collection: 'tv_american' },
   { label: '日剧', type: 'tv', tag: '日剧', collection: 'tv_japanese' },
   { label: '热门综艺', type: 'tv', tag: '综艺', collection: 'tv_variety_show' },
   // 豆瓣 tv 侧没有「动画」标签，动漫的官方标签是「日本动画」，用错恒返回空

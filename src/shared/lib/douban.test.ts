@@ -164,7 +164,7 @@ describe('DOUBAN_CATEGORIES', () => {
     expect(byLabel.get('热门电影')).toBe('movie_hot_gaia')
     expect(byLabel.get('国产剧')).toBe('tv_domestic')
     expect(byLabel.get('韩剧')).toBe('tv_korean')
-    expect(byLabel.get('美剧')).toBe('tv_american')
+    expect(byLabel.get('欧美剧')).toBe('tv_american')
     expect(byLabel.get('日剧')).toBe('tv_japanese')
     expect(byLabel.get('热门综艺')).toBe('tv_variety_show')
     expect(byLabel.get('热门动漫')).toBe('tv_animation')

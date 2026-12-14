@@ -57,6 +57,16 @@ const formatDate = (dateStr: string) => {
 // 版本更新历史
 const VERSION_UPDATES: VersionUpdate[] = [
   {
+    version: '2.40.3',
+    title: '美剧板块改名欧美剧',
+    date: formatDate('2026-12-14'),
+    features: [
+      '首页「美剧」板块改名为「欧美剧」：这份豆瓣热播名单本身就是欧美混排（美剧、英剧及加/德/法等都有），名字按实际内容改，名单和排序不变。App/TVBox 图片墙同步改名。',
+    ],
+    fixes: [],
+    breaking: [],
+  },
+  {
     version: '2.40.2',
     title: '修复热门电影海报不显示',
     date: formatDate('2026-12-13'),
