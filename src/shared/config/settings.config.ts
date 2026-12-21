@@ -41,6 +41,7 @@ export const DEFAULT_SETTINGS = {
     danmakuFontSize: envSettings?.playback?.danmakuFontSize ?? 20,
     danmakuFontFamily: envSettings?.playback?.danmakuFontFamily ?? '',
     danmakuMargin: envSettings?.playback?.danmakuMargin ?? [10, 10],
+    danmakuColor: envSettings?.playback?.danmakuColor ?? 'colorful',
   },
   system: {
     tmdbEnabled:

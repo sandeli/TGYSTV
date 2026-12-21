@@ -36,6 +36,7 @@ export interface SettingsConfig {
     danmakuFontSize?: number
     danmakuFontFamily?: string
     danmakuMargin?: [number | string, number | string]
+    danmakuColor?: string
   }
   system?: {
     tmdbEnabled?: boolean

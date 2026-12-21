@@ -468,6 +468,31 @@ export default function PlaybackSettings() {
           }
         />
         <SettingsItem
+          title="弹幕颜色"
+          description="全彩为每条弹幕随机配色（与 App 一致，同一条颜色恒定）；原色用接口自带颜色；也可固定一种颜色。下次打开播放页生效。"
+          control={
+            <div className="w-full sm:w-[220px]">
+              <Select
+                value={playback.danmakuColor || 'colorful'}
+                onValueChange={value => setPlaybackSettings({ danmakuColor: value })}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="选择颜色" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="colorful">全彩（随机配色）</SelectItem>
+                  <SelectItem value="original">原色（接口自带）</SelectItem>
+                  <SelectItem value="#FFFFFF">白色</SelectItem>
+                  <SelectItem value="#FFD43B">黄色</SelectItem>
+                  <SelectItem value="#69DB7C">绿色</SelectItem>
+                  <SelectItem value="#4DABF7">蓝色</SelectItem>
+                  <SelectItem value="#F783AC">粉色</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          }
+        />
+        <SettingsItem
           title="弹幕字体"
           description="弹幕统一带深色描边保证清晰；字体以黑体系为主（能不能显示取决于设备装没装），下次打开播放页生效。"
           control={

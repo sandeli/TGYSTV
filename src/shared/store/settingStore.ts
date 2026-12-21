@@ -48,6 +48,8 @@ interface PlaybackSettings {
   danmakuFontFamily: string
   /** 弹幕显示区域 [上边距, 下边距]（插件 margin：数字 px 或百分比如 '50%'） */
   danmakuMargin: [number | string, number | string]
+  /** 弹幕颜色：colorful 全彩（默认，与 App 一致）/ original 接口原色 / 固定色 hex */
+  danmakuColor: string
 }
 
 interface SystemSettings {
@@ -140,7 +142,7 @@ export const useSettingStore = create<SettingStore>()(
       })),
       {
         name: 'tgys-tv-setting-store',
-        version: 17,
+        version: 18,
         migrate: (persistedState: unknown, version: number) => {
           const state = persistedState as Record<string, unknown>
           if (version < 2 && state.playback) {
@@ -222,6 +224,11 @@ export const useSettingStore = create<SettingStore>()(
             const playback = (state.playback ?? {}) as Record<string, unknown>
             playback.isFullscreenProgressHidden ??=
               DEFAULT_SETTINGS.playback.isFullscreenProgressHidden
+            state.playback = playback
+          }
+          if (version < 18) {
+            const playback = (state.playback ?? {}) as Record<string, unknown>
+            playback.danmakuColor ??= DEFAULT_SETTINGS.playback.danmakuColor
             state.playback = playback
           }
           if (version < 17) {

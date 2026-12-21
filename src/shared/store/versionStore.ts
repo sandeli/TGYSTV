@@ -57,6 +57,16 @@ const formatDate = (dateStr: string) => {
 // 版本更新历史
 const VERSION_UPDATES: VersionUpdate[] = [
   {
+    version: '2.41.0',
+    title: '弹幕全彩',
+    date: formatDate('2026-12-21'),
+    features: [
+      '弹幕改成和 App 一样的全彩：每条弹幕随机配色、同一条颜色恒定不闪，黑描边保留。播放设置新增「弹幕颜色」，可切回接口原色或固定一种颜色（白/黄/绿/蓝/粉）。',
+    ],
+    fixes: [],
+    breaking: [],
+  },
+  {
     version: '2.40.3',
     title: '美剧板块改名欧美剧',
     date: formatDate('2026-12-14'),

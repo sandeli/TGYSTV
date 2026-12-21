@@ -39,6 +39,46 @@ export function danmakuMultiplierFromDuration(duration: number): number {
   return Math.min(2, Math.max(0.2, 5 / duration))
 }
 
+/**
+ * 全彩弹幕配色（与 App 端一致的口径：每条一个色、同一条恒定不变、黑描边保留）。
+ * 选亮色保证复杂画面上可读。
+ */
+export const DANMAKU_COLORFUL_PALETTE = [
+  '#FF6B6B',
+  '#FFA94D',
+  '#FFD43B',
+  '#69DB7C',
+  '#38D9A9',
+  '#4DABF7',
+  '#9775FA',
+  '#F783AC',
+  '#FFFFFF',
+] as const
+
+/** 弹幕颜色设置取值：colorful 全彩 / original 接口原色 / 其余为固定色 hex */
+export type DanmakuColorMode = string
+
+/** 按文本+时间做稳定哈希选色：同一条弹幕每次加载、拖动进度后颜色不变，不闪烁 */
+export function danmakuColorfulColor(text: string, time: number): string {
+  let hash = 0
+  const seed = `${time.toFixed(2)}:${text}`
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0
+  }
+  return DANMAKU_COLORFUL_PALETTE[hash % DANMAKU_COLORFUL_PALETTE.length]
+}
+
+/** 按颜色设置给弹幕上色（原地修改）：全彩逐条配色、固定色统一、原色不动 */
+export function applyDanmakuColor(items: DanmakuItem[], mode?: DanmakuColorMode): DanmakuItem[] {
+  const value = (mode ?? 'colorful').trim()
+  if (!value || value === 'original') return items
+  for (const item of items) {
+    item.color =
+      value === 'colorful' ? danmakuColorfulColor(item.text, item.time) : value
+  }
+  return items
+}
+
 /** 默认弹幕字体：清晰优先的黑体栈（各系统取可用的第一种） */
 export const DANMAKU_DEFAULT_FONT_FAMILY =
   '"Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", sans-serif'
@@ -254,6 +294,7 @@ export async function loadDanmakuForEpisode(
   episodeName: string,
   episodeIndex: number,
   fontFamily?: string,
+  colorMode?: DanmakuColorMode,
 ): Promise<DanmakuItem[]> {
   const base = apiUrl.trim().replace(/\/+$/, '')
   if (!base || !title) return []
@@ -270,7 +311,7 @@ export async function loadDanmakuForEpisode(
     const commentsData = await fetchDanmakuJson(
       `${base}/api/v2/comment/${encodeURIComponent(episode.episodeId)}?withRelated=true`,
     )
-    const items = parseDanmakuComments(commentsData)
+    const items = applyDanmakuColor(parseDanmakuComments(commentsData), colorMode)
     const family = (fontFamily ?? '').trim() || DANMAKU_DEFAULT_FONT_FAMILY
     for (const item of items) {
       item.style = { fontFamily: family, fontWeight: '700', textShadow: DANMAKU_TEXT_SHADOW }

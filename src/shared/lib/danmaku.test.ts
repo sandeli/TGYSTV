@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyDanmakuColor,
+  DANMAKU_COLORFUL_PALETTE,
+  danmakuColorfulColor,
   matchDanmakuEpisode,
   parseDanmakuComments,
   parseDanmakuSearchResults,
@@ -178,5 +181,28 @@ describe('resolveDanmakuApiUrl 优先级', () => {
     useAuthStore.setState({ authConfig: { siteBehavior: {} } as never })
     const { resolveDanmakuApiUrl } = await import('./danmaku')
     expect(resolveDanmakuApiUrl('')).toBe('')
+  })
+})
+
+describe('弹幕全彩配色', () => {
+  it('同一条弹幕颜色恒定且取自调色板', () => {
+    const a = danmakuColorfulColor('前方高能', 12.34)
+    const b = danmakuColorfulColor('前方高能', 12.34)
+    expect(a).toBe(b)
+    expect(DANMAKU_COLORFUL_PALETTE).toContain(a)
+  })
+
+  it('全彩逐条上色、固定色统一、原色不动', () => {
+    const make = () => [
+      { text: '甲', time: 1, mode: 0 as const, color: '#ffffff' },
+      { text: '乙', time: 2, mode: 0 as const, color: undefined },
+    ]
+    const colorful = applyDanmakuColor(make(), 'colorful')
+    for (const item of colorful) expect(DANMAKU_COLORFUL_PALETTE).toContain(item.color)
+    const fixed = applyDanmakuColor(make(), '#FFD43B')
+    expect(fixed.every(i => i.color === '#FFD43B')).toBe(true)
+    const original = applyDanmakuColor(make(), 'original')
+    expect(original[0].color).toBe('#ffffff')
+    expect(original[1].color).toBeUndefined()
   })
 })

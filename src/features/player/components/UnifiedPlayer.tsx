@@ -821,6 +821,7 @@ export default function UnifiedPlayer() {
                   danmakuEpisodeName,
                   selectedEpisode,
                   playbackRef.current.danmakuFontFamily,
+                  playbackRef.current.danmakuColor,
                 ),
               // 插件 speed 为弹幕停留时长（越大越慢），插件自身钳制在 1~10；超过 10 的目标时长在创建后绕过钳制写入
               speed: Math.min(10, Math.max(1, danmakuDuration)),
