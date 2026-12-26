@@ -57,6 +57,16 @@ const formatDate = (dateStr: string) => {
 // 版本更新历史
 const VERSION_UPDATES: VersionUpdate[] = [
   {
+    version: '2.42.1',
+    title: '修复 iPad 全屏无弹幕',
+    date: formatDate('2026-12-26'),
+    features: [],
+    fixes: [
+      'iPhone/iPad 全屏改走网页全屏：原生全屏只全屏视频本身，弹幕和上一集/下一集按钮都进不去；改后全屏弹幕正常显示（Safari 工具栏会保留）。',
+    ],
+    breaking: [],
+  },
+  {
     version: '2.42.0',
     title: '播放栏加上一集/下一集',
     date: formatDate('2026-12-26'),

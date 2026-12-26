@@ -26,6 +26,7 @@ import { useSettingStore } from '@/shared/store/settingStore'
 import { useDocumentTitle, useCmsClient } from '@/shared/hooks'
 import { useTmdbEnabled } from '@/shared/hooks/useTmdbMode'
 import { buildCmsPlayPath, buildTmdbDetailPath, buildTmdbPlayPath } from '@/shared/lib/routes'
+import { detectIOSDevice } from '@/shared/lib/device'
 import {
   danmakuDurationFromMultiplier,
   danmakuMultiplierFromDuration,
@@ -779,6 +780,11 @@ export default function UnifiedPlayer() {
       }
     }
 
+    // iPad 桌面 UA 会被播放器当非移动端，双击触发原生全屏（弹幕又没了），关掉
+    if (detectIOSDevice()) {
+      ;(Artplayer as unknown as { DBCLICK_FULLSCREEN: boolean }).DBCLICK_FULLSCREEN = false
+    }
+
     const art = new Artplayer({
       container: containerRef.current,
       url: detail.episodes[selectedEpisode],
@@ -795,8 +801,10 @@ export default function UnifiedPlayer() {
       flip: true,
       playbackRate: true,
       aspectRatio: true,
-      fullscreen: true,
-      fullscreenWeb: !isMobileDevice,
+      // iOS/iPadOS 原生全屏只全屏 video 元素，弹幕层与自定义控制栏进不去；
+      // 改走网页全屏（CSS 铺满视口）保留弹幕，代价是 Safari 工具栏还在
+      fullscreen: !detectIOSDevice(),
+      fullscreenWeb: !isMobileDevice || detectIOSDevice(),
       lock: isMobileDevice,
       gesture: false,
       fastForward: false,
