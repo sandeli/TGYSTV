@@ -19,6 +19,7 @@ import { Checkbox } from '@/shared/components/ui/checkbox'
 import { Progress } from '@/shared/components/ui/progress'
 import { cn } from '@/shared/lib/utils'
 import { buildHistoryPlayPath, isTmdbHistoryItem } from '@/shared/lib/viewingHistory'
+import { buildProxyRequestUrl } from '@/shared/config/api.config'
 import { useViewingHistoryStore } from '@/shared/store/viewingHistoryStore'
 import type { ViewingHistoryItem } from '@/shared/types'
 
@@ -88,6 +89,16 @@ export function ViewingHistoryCard({
 
   const removeViewingHistoryItem = useViewingHistoryStore(state => state.removeViewingHistoryItem)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  // 海报两级兜底：直连（no-referrer 防源站防盗链）失败后经本站代理重试
+  // （http 图被浏览器拦/防盗链更严时靠代理），再失败才占位，不裂图不露 alt
+  const [imageStage, setImageStage] = useState<{ url: string; stage: number }>({
+    url: '',
+    stage: 0,
+  })
+  const stage = imageStage.url === item.imageUrl ? imageStage.stage : 0
+  const imageFailed = !item.imageUrl || stage >= 2
+  const imageSrc = stage === 1 ? buildProxyRequestUrl(item.imageUrl) : item.imageUrl
+  const handleImageError = () => setImageStage({ url: item.imageUrl, stage: stage + 1 })
 
   const handleDeleteClick = (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault()
@@ -141,11 +152,19 @@ export function ViewingHistoryCard({
       )}
 
       <AspectRatio ratio={1.778}>
-        <img
-          className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-110"
-          src={item.imageUrl}
-          alt={item.title}
-        />
+        {imageFailed ? (
+          <div className="bg-muted flex h-full w-full items-center justify-center">
+            <span className="text-muted-foreground text-sm">No Image</span>
+          </div>
+        ) : (
+          <img
+            className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-110"
+            src={imageSrc}
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={handleImageError}
+          />
+        )}
         <div className="pointer-events-none absolute top-2 left-2 flex max-w-[82%] items-center gap-1 transition-opacity duration-300 group-hover:opacity-0">
           <span className="rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-white">
             {getRecordTypeLabel(item)}
@@ -218,7 +237,19 @@ export function ViewingHistoryCard({
       <div className="flex items-start gap-2.5 p-2">
         <div className="relative w-[50%] shrink-0 overflow-hidden rounded-md">
           <AspectRatio ratio={16 / 9}>
-            <img className="h-full w-full object-cover" src={item.imageUrl} alt={item.title} />
+            {imageFailed ? (
+              <div className="bg-muted flex h-full w-full items-center justify-center">
+                <span className="text-muted-foreground text-xs">No Image</span>
+              </div>
+            ) : (
+              <img
+                className="h-full w-full object-cover"
+                src={imageSrc}
+                alt=""
+                referrerPolicy="no-referrer"
+                onError={handleImageError}
+              />
+            )}
             {!selectionMode && (
               <button
                 type="button"

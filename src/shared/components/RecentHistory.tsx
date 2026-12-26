@@ -63,8 +63,12 @@ const HistoryList = ({
                 <div className="relative shrink-0">
                   <div className="aspect-square h-full overflow-hidden rounded-lg">
                     <img
-                      alt={item.title}
+                      alt=""
                       loading="lazy"
+                      referrerPolicy="no-referrer"
+                      onError={event => {
+                        event.currentTarget.style.display = 'none'
+                      }}
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                       src={item.imageUrl}
                     />

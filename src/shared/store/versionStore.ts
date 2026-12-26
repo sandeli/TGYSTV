@@ -57,6 +57,16 @@ const formatDate = (dateStr: string) => {
 // 版本更新历史
 const VERSION_UPDATES: VersionUpdate[] = [
   {
+    version: '2.42.3',
+    title: '修复观看历史海报裂图',
+    date: formatDate('2026-12-26'),
+    features: [],
+    fixes: [
+      '观看历史卡片海报裂图（只剩问号图标和片名重叠）：海报直连补上防防盗链设置，失败后自动经本站代理重试，再失败才显示占位。',
+    ],
+    breaking: [],
+  },
+  {
     version: '2.42.2',
     title: '修复 iPad 网页全屏不铺满',
     date: formatDate('2026-12-26'),
