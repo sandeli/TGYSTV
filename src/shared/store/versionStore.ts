@@ -57,6 +57,16 @@ const formatDate = (dateStr: string) => {
 // 版本更新历史
 const VERSION_UPDATES: VersionUpdate[] = [
   {
+    version: '2.42.0',
+    title: '播放栏加上一集/下一集',
+    date: formatDate('2026-12-26'),
+    features: [
+      '播放控制栏播放键右侧新增「上一集」「下一集」图标（多集时显示），不用再打开选集列表切集；第一集/最后一集对应图标置灰。',
+    ],
+    fixes: [],
+    breaking: [],
+  },
+  {
     version: '2.41.0',
     title: '弹幕全彩',
     date: formatDate('2026-12-21'),

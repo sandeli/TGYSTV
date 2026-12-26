@@ -811,6 +811,45 @@ export default function UnifiedPlayer() {
       moreVideoAttr: {
         crossOrigin: 'anonymous',
       },
+      // 上一集 / 下一集（多集才显示，排在播放键右侧、音量键左侧；
+      // 第一集/最后一集对应图标置灰，手动切集不受自动连播开关影响）
+      controls:
+        episodes.length > 1
+          ? [
+              {
+                name: 'prevEpisode',
+                position: 'left' as const,
+                index: 11,
+                tooltip: '上一集',
+                html: `<span style="display:flex;align-items:center;${selectedEpisode <= 0 ? 'opacity:0.35;' : ''}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></span>`,
+                click: () => {
+                  if (selectedEpisode <= 0) {
+                    showPlayerNotice('已经是第一集了')
+                    return
+                  }
+                  const prevIndex = selectedEpisode - 1
+                  navigate(buildCurrentPlayPath(prevIndex), { replace: true })
+                  showPlayerNotice(`即将播放上一集: ${episodes[prevIndex]}`)
+                },
+              },
+              {
+                name: 'nextEpisode',
+                position: 'left' as const,
+                index: 12,
+                tooltip: '下一集',
+                html: `<span style="display:flex;align-items:center;${selectedEpisode >= episodes.length - 1 ? 'opacity:0.35;' : ''}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></span>`,
+                click: () => {
+                  if (selectedEpisode >= episodes.length - 1) {
+                    showPlayerNotice('已经是最后一集了')
+                    return
+                  }
+                  const nextIndex = selectedEpisode + 1
+                  navigate(buildCurrentPlayPath(nextIndex), { replace: true })
+                  showPlayerNotice(`即将播放下一集: ${episodes[nextIndex]}`)
+                },
+              },
+            ]
+          : [],
       plugins: danmakuActive
         ? [
             artplayerPluginDanmuku({
