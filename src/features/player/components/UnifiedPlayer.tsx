@@ -780,9 +780,14 @@ export default function UnifiedPlayer() {
       }
     }
 
-    // iPad 桌面 UA 会被播放器当非移动端，双击触发原生全屏（弹幕又没了），关掉
+    // iPad 桌面 UA 会被播放器当非移动端，双击触发原生全屏（弹幕又没了），关掉；
+    // 网页全屏时把播放器节点移到 body 下，否则留在布局容器里会被容器尺寸/裁剪
+    // 限制住、铺不满视口（iPad 实测四周留白边）；退出全屏播放器会自动移回
     if (detectIOSDevice()) {
       ;(Artplayer as unknown as { DBCLICK_FULLSCREEN: boolean }).DBCLICK_FULLSCREEN = false
+      Artplayer.FULLSCREEN_WEB_IN_BODY = true
+    } else {
+      Artplayer.FULLSCREEN_WEB_IN_BODY = false
     }
 
     const art = new Artplayer({
@@ -1024,6 +1029,11 @@ export default function UnifiedPlayer() {
     const syncMobileControlBar = () => {
       const isFullscreenActive = art.fullscreen || art.fullscreenWeb
       const isMobileNow = isTouchDevice()
+
+      // 网页全屏（iOS）时锁住页面滚动，避免手指滑动把后面的页面带跑
+      if (detectIOSDevice()) {
+        document.documentElement.style.overflow = art.fullscreenWeb ? 'hidden' : ''
+      }
 
       const fullscreenControl = art.controls['fullscreen'] as HTMLElement | undefined
       const fullscreenWebControl = art.controls['fullscreenWeb'] as HTMLElement | undefined
@@ -1297,6 +1307,7 @@ export default function UnifiedPlayer() {
       handleControlViewportChange.cancel()
       window.removeEventListener('resize', handleControlViewportChange)
       window.removeEventListener('orientationchange', handleControlViewportChange)
+      document.documentElement.style.overflow = ''
       art.off('fullscreen', syncMobileControlBar)
       art.off('fullscreenWeb', syncMobileControlBar)
       if (playerRef.current && playerRef.current.destroy) {

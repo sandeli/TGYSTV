@@ -57,6 +57,16 @@ const formatDate = (dateStr: string) => {
 // 版本更新历史
 const VERSION_UPDATES: VersionUpdate[] = [
   {
+    version: '2.42.2',
+    title: '修复 iPad 网页全屏不铺满',
+    date: formatDate('2026-12-26'),
+    features: [],
+    fixes: [
+      'iPhone/iPad 网页全屏时播放器四周留白边、铺不满屏幕：全屏时把播放器移到页面顶层铺满视口，并锁住背景页面滚动。',
+    ],
+    breaking: [],
+  },
+  {
     version: '2.42.1',
     title: '修复 iPad 全屏无弹幕',
     date: formatDate('2026-12-26'),
