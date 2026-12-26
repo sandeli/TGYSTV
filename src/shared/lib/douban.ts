@@ -463,3 +463,46 @@ export function buildDoubanSearchPath(title: string): string {
 export function buildDoubanPlayPath(title: string): string {
   return `/play/auto?q=${encodeURIComponent(title)}`
 }
+
+/** 解析豆瓣搜索建议（subject_suggest）响应，取海报地址：同名条目优先（纯函数，便于测试） */
+export function parseDoubanSuggestPoster(data: unknown, title: string): string {
+  if (!Array.isArray(data)) return ''
+  const entries = data.filter(
+    (entry): entry is { title?: unknown; img?: unknown } =>
+      Boolean(entry) && typeof entry === 'object',
+  )
+  const withImg = entries.filter(
+    entry => typeof entry.img === 'string' && entry.img.startsWith('http'),
+  )
+  const exact = withImg.find(entry => entry.title === title)
+  const picked = exact ?? withImg[0]
+  return typeof picked?.img === 'string' ? picked.img : ''
+}
+
+const posterByTitleCache = new Map<string, Promise<string>>()
+
+/**
+ * 按片名查豆瓣海报加载地址（历史记录海报为空/失效时兜底）。
+ * 查不到或失败返回空串；同片名只查一次（多集记录共用）。
+ */
+export function fetchDoubanPosterByTitle(title: string): Promise<string> {
+  const key = title.trim()
+  if (!key) return Promise.resolve('')
+  const cached = posterByTitleCache.get(key)
+  if (cached) return cached
+  const request = (async () => {
+    try {
+      const target = `https://movie.douban.com/j/subject_suggest?q=${encodeURIComponent(key)}`
+      const url = buildDoubanDataRequestUrl(target, doubanProxyConfig(), proxyUrlFromSettings())
+      const response = await fetch(url, { signal: AbortSignal.timeout(10000) })
+      if (!response.ok) return ''
+      const data: unknown = await response.json()
+      const poster = parseDoubanSuggestPoster(data, key)
+      return poster ? doubanPosterUrl(poster) : ''
+    } catch {
+      return ''
+    }
+  })()
+  posterByTitleCache.set(key, request)
+  return request
+}

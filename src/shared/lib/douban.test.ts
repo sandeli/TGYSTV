@@ -5,6 +5,7 @@ import {
   DOUBAN_CATEGORIES,
   fetchDoubanCategory,
   parseDoubanCollectionItems,
+  parseDoubanSuggestPoster,
   resolveDoubanProxyConfig,
 } from './douban'
 import type { DoubanCategory } from './douban'
@@ -382,5 +383,30 @@ describe('fetchDoubanCategoryFull 整页拉取', () => {
     expect(items).toHaveLength(45)
     // 三页各汇报一次，条数递增，最终结果与最后一次汇报一致
     expect(partialLengths).toEqual([20, 40, 45])
+  })
+})
+
+
+describe('parseDoubanSuggestPoster', () => {
+  it('同名条目优先，取其海报', () => {
+    const data = [
+      { title: '新聊斋之画皮', img: 'https://img3.doubanio.com/view/photo/s_ratio_poster/public/p1.jpg' },
+      { title: '新聊斋', img: 'https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2.jpg' },
+    ]
+    expect(parseDoubanSuggestPoster(data, '新聊斋')).toContain('p2.jpg')
+  })
+
+  it('无同名时取第一个有海报的条目', () => {
+    const data = [
+      { title: '别的剧', img: '' },
+      { title: '另一部', img: 'https://img3.doubanio.com/view/photo/s_ratio_poster/public/p3.jpg' },
+    ]
+    expect(parseDoubanSuggestPoster(data, '新聊斋')).toContain('p3.jpg')
+  })
+
+  it('空响应/异常结构返回空串', () => {
+    expect(parseDoubanSuggestPoster([], '新聊斋')).toBe('')
+    expect(parseDoubanSuggestPoster(null, '新聊斋')).toBe('')
+    expect(parseDoubanSuggestPoster({ title: '新聊斋' }, '新聊斋')).toBe('')
   })
 })

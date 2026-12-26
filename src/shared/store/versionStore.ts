@@ -57,6 +57,16 @@ const formatDate = (dateStr: string) => {
 // 版本更新历史
 const VERSION_UPDATES: VersionUpdate[] = [
   {
+    version: '2.42.4',
+    title: '观看历史海报豆瓣兜底',
+    date: formatDate('2026-12-26'),
+    features: [],
+    fixes: [
+      '观看历史记录里海报地址为空或源图已失效时仍显示占位：自动按片名查豆瓣海报补上。',
+    ],
+    breaking: [],
+  },
+  {
     version: '2.42.3',
     title: '修复观看历史海报裂图',
     date: formatDate('2026-12-26'),

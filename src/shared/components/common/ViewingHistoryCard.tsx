@@ -1,6 +1,6 @@
 import { Play, Trash2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { useState, type MouseEvent } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import { NavLink } from 'react-router'
 import { toast } from 'sonner'
 import { AspectRatio } from '@/shared/components/ui/aspect-ratio'
@@ -20,6 +20,7 @@ import { Progress } from '@/shared/components/ui/progress'
 import { cn } from '@/shared/lib/utils'
 import { buildHistoryPlayPath, isTmdbHistoryItem } from '@/shared/lib/viewingHistory'
 import { buildProxyRequestUrl } from '@/shared/config/api.config'
+import { fetchDoubanPosterByTitle } from '@/shared/lib/douban'
 import { useViewingHistoryStore } from '@/shared/store/viewingHistoryStore'
 import type { ViewingHistoryItem } from '@/shared/types'
 
@@ -89,15 +90,39 @@ export function ViewingHistoryCard({
 
   const removeViewingHistoryItem = useViewingHistoryStore(state => state.removeViewingHistoryItem)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
-  // 海报两级兜底：直连（no-referrer 防源站防盗链）失败后经本站代理重试
-  // （http 图被浏览器拦/防盗链更严时靠代理），再失败才占位，不裂图不露 alt
+  // 海报三级兜底：直连（no-referrer 防源站防盗链）→ 本站代理重试
+  // （http 图被浏览器拦/防盗链更严时靠代理）→ 按片名查豆瓣海报
+  // （记录里海报地址为空/源图已失效时靠这级），再不行才占位，不裂图不露 alt
   const [imageStage, setImageStage] = useState<{ url: string; stage: number }>({
     url: '',
     stage: 0,
   })
-  const stage = imageStage.url === item.imageUrl ? imageStage.stage : 0
-  const imageFailed = !item.imageUrl || stage >= 2
-  const imageSrc = stage === 1 ? buildProxyRequestUrl(item.imageUrl) : item.imageUrl
+  const rawStage = imageStage.url === item.imageUrl ? imageStage.stage : 0
+  const stage = !item.imageUrl && rawStage < 2 ? 2 : rawStage
+  const [doubanPoster, setDoubanPoster] = useState<{ title: string; url: string }>({
+    title: '',
+    url: '',
+  })
+  const doubanUrl = doubanPoster.title === item.title ? doubanPoster.url : ''
+  useEffect(() => {
+    if (stage !== 2) return
+    let cancelled = false
+    void fetchDoubanPosterByTitle(item.title).then(url => {
+      if (cancelled) return
+      setDoubanPoster({ title: item.title, url })
+      if (!url) setImageStage({ url: item.imageUrl, stage: 3 })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [stage, item.title, item.imageUrl])
+  const imageFailed = stage >= 3 || (stage === 2 && !doubanUrl)
+  const imageSrc =
+    stage === 1
+      ? buildProxyRequestUrl(item.imageUrl)
+      : stage === 2
+        ? doubanUrl
+        : item.imageUrl
   const handleImageError = () => setImageStage({ url: item.imageUrl, stage: stage + 1 })
 
   const handleDeleteClick = (event: MouseEvent<HTMLButtonElement>) => {
