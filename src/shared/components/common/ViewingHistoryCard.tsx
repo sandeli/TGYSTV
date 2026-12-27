@@ -88,7 +88,9 @@ export function ViewingHistoryCard({
     handleSelect()
   }
 
-  const removeViewingHistoryItem = useViewingHistoryStore(state => state.removeViewingHistoryItem)
+  const removeViewingHistoryByTitle = useViewingHistoryStore(
+    state => state.removeViewingHistoryByTitle,
+  )
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   // 海报三级兜底：直连（no-referrer 防源站防盗链）→ 本站代理重试
   // （http 图被浏览器拦/防盗链更严时靠代理）→ 按片名查豆瓣海报
@@ -132,7 +134,8 @@ export function ViewingHistoryCard({
   }
 
   const handleConfirmDelete = () => {
-    removeViewingHistoryItem(item)
+    // 合并卡片：删除时同名剧的记录整组清掉，避免下一集记录顶上来
+    removeViewingHistoryByTitle(item)
     setDeleteConfirmOpen(false)
     toast.success('已删除历史记录')
   }

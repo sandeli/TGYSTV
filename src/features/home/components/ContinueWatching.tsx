@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useIsMobile } from '@/shared/hooks/use-mobile'
 import { useTmdbEnabled } from '@/shared/hooks/useTmdbMode'
 import { ViewingHistoryCard } from '@/shared/components/common'
+import { mergeViewingHistoryByTitle } from '@/shared/lib/viewingHistory'
 
 /**
  * ContinueWatchingSkeleton - 骨架屏组件
@@ -60,8 +61,11 @@ export function ContinueWatching() {
 
   // TMDB 未启用时过滤 TMDB 记录
   const filteredHistory = useMemo(() => {
-    if (tmdbEnabled) return viewingHistory
-    return viewingHistory.filter(item => item.recordType !== 'tmdb')
+    const list = tmdbEnabled
+      ? viewingHistory
+      : viewingHistory.filter(item => item.recordType !== 'tmdb')
+    // 同名剧合并成一张卡（保留最近观看的一集）
+    return mergeViewingHistoryByTitle(list)
   }, [viewingHistory, tmdbEnabled])
 
   const isMobile = useIsMobile()

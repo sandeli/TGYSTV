@@ -57,6 +57,16 @@ const formatDate = (dateStr: string) => {
 // 版本更新历史
 const VERSION_UPDATES: VersionUpdate[] = [
   {
+    version: '2.43.0',
+    title: '观看历史同名合并',
+    date: formatDate('2026-12-27'),
+    features: [
+      '观看历史同一部剧合并成一张卡：不同源、不同集不再各占一张，保留最近观看的一集，点开直接续播；删除时整组清掉。',
+    ],
+    fixes: [],
+    breaking: [],
+  },
+  {
     version: '2.42.4',
     title: '观看历史海报豆瓣兜底',
     date: formatDate('2026-12-26'),

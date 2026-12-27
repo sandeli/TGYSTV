@@ -5,13 +5,14 @@ import { useTmdbEnabled } from '@/shared/hooks/useTmdbMode'
 import type { ViewingHistoryItem } from '@/shared/types'
 import { HistoryDialogs, HistoryHeader, HistoryTimeline } from '../components'
 import { getHistoryItemKey, groupHistoryBySection } from '../utils/history'
+import { mergeViewingHistoryByTitle } from '@/shared/lib/viewingHistory'
 
 /**
  * HistoryView - 观看历史页面
  * 支持时间轴分区、批量删除、右键删除以及移动端/平板响应式布局
  */
 export default function HistoryView() {
-  const { viewingHistory, removeViewingHistoryItem, clearViewingHistory } = useViewingHistoryStore()
+  const { viewingHistory, removeViewingHistoryByTitle, clearViewingHistory } = useViewingHistoryStore()
   const tmdbEnabled = useTmdbEnabled()
 
   const [selectionMode, setSelectionMode] = useState(false)
@@ -25,7 +26,8 @@ export default function HistoryView() {
     const list = tmdbEnabled
       ? viewingHistory
       : viewingHistory.filter(item => item.recordType !== 'tmdb')
-    return [...list].sort((a, b) => b.timestamp - a.timestamp)
+    // 同名剧合并成一张卡（保留最近观看的一集）
+    return mergeViewingHistoryByTitle(list)
   }, [viewingHistory, tmdbEnabled])
   const hasHistory = sortedHistory.length > 0
 
@@ -91,7 +93,7 @@ export default function HistoryView() {
 
   const handleDeleteSingle = useCallback(
     (item: ViewingHistoryItem) => {
-      removeViewingHistoryItem(item)
+      removeViewingHistoryByTitle(item)
       setSelectedKeys(previous => {
         const next = new Set(previous)
         next.delete(getHistoryItemKey(item))
@@ -99,7 +101,7 @@ export default function HistoryView() {
       })
       toast.success('已删除历史记录')
     },
-    [removeViewingHistoryItem],
+    [removeViewingHistoryByTitle],
   )
 
   const handleDeleteSelected = useCallback(() => {
@@ -107,7 +109,7 @@ export default function HistoryView() {
     selectedKeys.forEach(itemKey => {
       const item = itemMap.get(itemKey)
       if (!item) return
-      removeViewingHistoryItem(item)
+      removeViewingHistoryByTitle(item)
       deletedCount += 1
     })
 
@@ -115,7 +117,7 @@ export default function HistoryView() {
     setSelectionMode(false)
     setBatchDeleteOpen(false)
     toast.success(`已删除 ${deletedCount} 条历史记录`)
-  }, [itemMap, removeViewingHistoryItem, selectedKeys])
+  }, [itemMap, removeViewingHistoryByTitle, selectedKeys])
 
   const handleClearAll = useCallback(() => {
     clearViewingHistory()

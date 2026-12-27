@@ -5,6 +5,7 @@ import {
   getHistoryItemKey,
   getHistorySeriesKey,
   isTmdbHistoryItem,
+  mergeViewingHistoryByTitle,
 } from './viewingHistory'
 
 function createCmsHistoryItem(overrides: Partial<ViewingHistoryItem> = {}): ViewingHistoryItem {
@@ -51,6 +52,19 @@ describe('viewingHistory helpers', () => {
 
     expect(getHistoryItemKey(tmdbItem)).toBe('tmdb::tv::9527::2::1')
     expect(getHistorySeriesKey(tmdbItem)).toBe('tmdb::tv::9527')
+  })
+
+  it('mergeViewingHistoryByTitle 同名只保留最近一条，不同剧互不影响', () => {
+    const merged = mergeViewingHistoryByTitle([
+      createCmsHistoryItem({ title: '新聊斋', episodeIndex: 8, timestamp: 100 }),
+      createCmsHistoryItem({ title: '新聊斋', episodeIndex: 9, timestamp: 300, sourceCode: 'source-b', vodId: 'vod-b' }),
+      createCmsHistoryItem({ title: '别的剧', episodeIndex: 1, timestamp: 200 }),
+      createCmsHistoryItem({ title: ' 新聊斋 ', episodeIndex: 10, timestamp: 200 }),
+    ])
+    expect(merged).toHaveLength(2)
+    expect(merged[0].title).toBe('新聊斋')
+    expect(merged[0].episodeIndex).toBe(9)
+    expect(merged[1].title).toBe('别的剧')
   })
 
   it('isTmdbHistoryItem 能正确识别 tmdb 条目', () => {

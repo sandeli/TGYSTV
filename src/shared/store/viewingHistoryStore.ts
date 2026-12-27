@@ -1,7 +1,11 @@
 import { create } from 'zustand'
 import { devtools, persist } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
-import { getHistoryItemKey, getHistorySeriesKey } from '@/shared/lib/viewingHistory'
+import {
+  getHistoryItemKey,
+  getHistorySeriesKey,
+  getHistoryTitleKey,
+} from '@/shared/lib/viewingHistory'
 import { reportWatchActivity } from '@/shared/lib/activityReport'
 import type { ViewingHistoryItem } from '@/shared/types'
 import { useSettingStore } from './settingStore'
@@ -19,6 +23,8 @@ interface ViewingHistoryActions {
   removeViewingHistory: (item: ViewingHistoryItem) => void
   // 删除指定分集的观看历史项
   removeViewingHistoryItem: (item: ViewingHistoryItem) => void
+  // 删除同名剧的全部观看历史项（合并卡片删除时整组清掉）
+  removeViewingHistoryByTitle: (item: ViewingHistoryItem) => void
   // 清空观看历史
   clearViewingHistory: () => void
 }
@@ -86,6 +92,15 @@ export const useViewingHistoryStore = create<ViewingHistoryStore>()(
             const targetItemKey = getHistoryItemKey(item)
             state.viewingHistory = state.viewingHistory.filter(
               historyItem => getHistoryItemKey(historyItem) !== targetItemKey,
+            )
+          })
+        },
+
+        removeViewingHistoryByTitle: (item: ViewingHistoryItem) => {
+          set(state => {
+            const targetTitleKey = getHistoryTitleKey(item)
+            state.viewingHistory = state.viewingHistory.filter(
+              historyItem => getHistoryTitleKey(historyItem) !== targetTitleKey,
             )
           })
         },

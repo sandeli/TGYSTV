@@ -20,6 +20,7 @@ import {
   buildHistoryPlayPath,
   getHistoryItemKey,
   isTmdbHistoryItem,
+  mergeViewingHistoryByTitle,
 } from '@/shared/lib/viewingHistory'
 
 dayjs.extend(relativeTime)
@@ -41,7 +42,10 @@ const HistoryList = ({
   viewingHistory: ViewingHistoryItem[]
   removeViewingHistoryItem: (item: ViewingHistoryItem) => void
 }) => {
-  const filteredHistory = useMemo(() => viewingHistory, [viewingHistory])
+  const filteredHistory = useMemo(
+    () => mergeViewingHistoryByTitle(viewingHistory),
+    [viewingHistory],
+  )
   if (filteredHistory.length === 0) {
     return (
       <div className="mt-5 flex flex-col items-center justify-center gap-2">
