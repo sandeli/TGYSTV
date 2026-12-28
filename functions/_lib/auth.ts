@@ -182,6 +182,8 @@ export function ensureSchema(db: D1Database): Promise<void> {
         ['users', 'tg_watch', 'INTEGER NOT NULL DEFAULT 0'],
         // 账号源已删名单（JSON 数组）：防旧设备带着已删源的旧列表整体回存时把源复活
         ['user_sources', 'deleted_ids', "TEXT NOT NULL DEFAULT '[]'"],
+        // 会话最近活跃时间：电报「再次打开」通知靠它判断离开了多久
+        ['sessions', 'last_seen_at', 'INTEGER'],
       ]
       for (const [table, column, type] of columnAdditions) {
         try {
@@ -349,9 +351,9 @@ export async function createSession(
   const expiresAt = createdAt + SESSION_TTL_SECONDS
   await db
     .prepare(
-      'INSERT INTO sessions (token_hash, user_id, username, role, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO sessions (token_hash, user_id, username, role, created_at, expires_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     )
-    .bind(tokenHash, user.userId, user.username, user.role, createdAt, expiresAt)
+    .bind(tokenHash, user.userId, user.username, user.role, createdAt, expiresAt, createdAt)
     .run()
   return { token, expiresAt }
 }
@@ -1199,7 +1201,15 @@ export async function sendTelegramMessage(
 /** 用户上线（登录成功）通知：配置缺失时静默跳过；发送失败不影响登录 */
 export async function notifyUserLoginTg(
   db: D1Database,
-  info: { username: string; ip: string; country: string; region: string; city: string; at: number },
+  info: {
+    username: string
+    ip: string
+    country: string
+    region: string
+    city: string
+    at: number
+    kind?: 'login' | 'resume'
+  },
 ): Promise<void> {
   const { botToken, chatId } = await readTgNotifyConfig(db)
   if (!botToken || !chatId) return
@@ -1215,13 +1225,74 @@ export async function notifyUserLoginTg(
     .filter(Boolean)
     .join(' ')
   const lines = [
-    '🟢 TGYS TV 用户上线',
+    info.kind === 'resume' ? '🔵 TGYS TV 用户再次打开' : '🟢 TGYS TV 用户上线',
     `用户：${info.username}`,
     `时间：${when}（北京时间）`,
   ]
   if (place) lines.push(`地点：${place}`)
   if (info.ip) lines.push(`IP：${info.ip}`)
   await sendTelegramMessage(botToken, chatId, lines.join('\n'))
+}
+
+/** 离开超过这个秒数再打开，才算「再次打开」发通知（避免切后台几分钟就刷屏） */
+export const RESUME_NOTIFY_GAP_SECONDS = 30 * 60
+
+/** 是否该发「再次打开」通知（纯函数，便于测试）：无记录不发，间隔超阈值才发 */
+export function shouldNotifyResume(
+  lastSeenAt: number | null,
+  now: number,
+  gapSeconds: number = RESUME_NOTIFY_GAP_SECONDS,
+): boolean {
+  if (lastSeenAt === null || !Number.isFinite(lastSeenAt)) return false
+  return now - lastSeenAt > gapSeconds
+}
+
+/**
+ * 会话活跃触碰 + 「再次打开」电报通知。
+ * 背景：登录保持 30 天，用户把浏览器放后台再打开不会重新登录，
+ * 原来只有登录那一刻发通知，之后再打开管理员完全无感知。
+ * 客户端每 60 秒及切回前台时调 /api/auth/me，这里按会话记录最近活跃：
+ * 间隔超 30 分钟且该用户开了电报通知时，补发一条「再次打开」。
+ */
+export async function touchSessionAndMaybeNotifyResume(
+  db: D1Database,
+  request: Request,
+  user: SessionUser,
+): Promise<void> {
+  if (user.isMaster) return
+  const auth = request.headers.get('Authorization') ?? ''
+  const match = auth.match(/^Bearer\s+(.+)$/i)
+  if (!match) return
+  const tokenHash = await sha256Hex(match[1].trim())
+  const row = await db
+    .prepare(
+      `SELECT s.last_seen_at AS lastSeenAt, u.tg_watch AS tgWatch
+       FROM sessions s LEFT JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = ?`,
+    )
+    .bind(tokenHash)
+    .first<{ lastSeenAt: number | null; tgWatch: number | null }>()
+  if (!row) return
+  const now = nowSeconds()
+  if (row.tgWatch === 1 && shouldNotifyResume(row.lastSeenAt, now)) {
+    const geo = getRequestGeo(request)
+    await notifyUserLoginTg(db, {
+      username: user.username,
+      ip: request.headers.get('cf-connecting-ip') ?? '',
+      country: geo.country,
+      region: geo.region,
+      city: geo.city,
+      at: now,
+      kind: 'resume',
+    }).catch(() => {})
+  }
+  // 活跃时间只在变化超过 50 秒时落库（/me 每 60 秒一次，避免无谓写）
+  if (row.lastSeenAt === null || now - row.lastSeenAt > 50) {
+    await db
+      .prepare('UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?')
+      .bind(now, tokenHash)
+      .run()
+  }
 }
 
 // ---------- 数字验证码（自托管，替代 Cloudflare Turnstile） ----------

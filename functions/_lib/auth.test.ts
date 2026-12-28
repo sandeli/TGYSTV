@@ -22,6 +22,8 @@ import {
   createCaptchaChallenge,
   generateCaptchaCode,
   nowSeconds,
+  shouldNotifyResume,
+  RESUME_NOTIFY_GAP_SECONDS,
   verifyCaptchaChallenge,
   readSiteBehavior,
   getSettings,
@@ -631,5 +633,19 @@ describe('数字验证码', () => {
     expect(await verifyCaptchaChallenge(db, challenge.id, '12a4')).toBe(false)
     expect(await verifyCaptchaChallenge(db, 'f'.repeat(32), '1234')).toBe(false)
     expect(await verifyCaptchaChallenge(db, undefined, undefined)).toBe(false)
+  })
+})
+
+
+describe('再次打开电报通知判断', () => {
+  it('离开超过 30 分钟才通知', () => {
+    const now = 1_800_000_000
+    expect(shouldNotifyResume(now - RESUME_NOTIFY_GAP_SECONDS - 1, now)).toBe(true)
+    expect(shouldNotifyResume(now - RESUME_NOTIFY_GAP_SECONDS, now)).toBe(false)
+    expect(shouldNotifyResume(now - 60, now)).toBe(false)
+  })
+
+  it('无活跃记录（老会话首次）不通知', () => {
+    expect(shouldNotifyResume(null, 1_800_000_000)).toBe(false)
   })
 })

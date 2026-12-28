@@ -57,6 +57,16 @@ const formatDate = (dateStr: string) => {
 // 版本更新历史
 const VERSION_UPDATES: VersionUpdate[] = [
   {
+    version: '2.43.1',
+    title: '电报通知补「再次打开」',
+    date: formatDate('2026-12-28'),
+    features: [],
+    fixes: [
+      '开了电报通知的用户把浏览器放后台、免登录直接再打开时管理员无感知：离开超过 30 分钟再打开，补发一条「再次打开」电报通知。',
+    ],
+    breaking: [],
+  },
+  {
     version: '2.43.0',
     title: '观看历史同名合并',
     date: formatDate('2026-12-27'),
