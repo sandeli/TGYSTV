@@ -295,6 +295,29 @@ describe('fetchDoubanCategory 缓存与重试', () => {
     expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(2)
     expect(JSON.parse(localStorage.getItem(key)!).items[0].title).toBe('片名')
   })
+
+  it('未过期缓存传 onUpdate 时先返回旧名单，后台刷新回填最新名单', async () => {
+    const target = cat('回填测试')
+    const fetchMock = vi.fn(async () => okJson(oneSubject))
+    vi.stubGlobal('fetch', fetchMock)
+    // 先拉一次写入持久缓存，再把名单换成旧片、时间改到 10 分钟前（未过期）
+    await fetchDoubanCategory(target)
+    const key = Object.keys(localStorage).find(k => k.startsWith('tgys-douban-cache:'))!
+    const stale = [{ id: '9', title: '旧片', rate: '', cover: '', url: '' }]
+    localStorage.setItem(key, JSON.stringify({ at: Date.now() - 10 * 60_000, items: stale }))
+    // 重置模块清空内存缓存，模拟重开网页
+    vi.resetModules()
+    const fresh = await import('./douban')
+    const updates: unknown[] = []
+    const items = await fresh.fetchDoubanCategory(target, next => updates.push(next))
+    // 立即上屏的是缓存旧名单，不等网络
+    expect(items).toEqual(stale)
+    // 后台回源完成后经 onUpdate 回填最新名单
+    await new Promise(r => setTimeout(r, 50))
+    expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(2)
+    expect(updates).toHaveLength(1)
+    expect((updates[0] as Array<{ title: string }>)[0].title).toBe('片名')
+  })
 })
 
 describe('fetchDoubanCategoryFull 整页拉取', () => {

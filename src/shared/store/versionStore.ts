@@ -57,6 +57,16 @@ const formatDate = (dateStr: string) => {
 // 版本更新历史
 const VERSION_UPDATES: VersionUpdate[] = [
   {
+    version: '2.43.2',
+    title: '首页图片墙每次打开更新到最新',
+    date: formatDate('2026-12-28'),
+    features: [],
+    fixes: [
+      '首页豆瓣图片墙每次打开只显示上次缓存的名单、要进分类页才更新：改为先上缓存立即显示，后台回源拿到最新名单自动回填。',
+    ],
+    breaking: [],
+  },
+  {
     version: '2.43.1',
     title: '电报通知补「再次打开」',
     date: formatDate('2026-12-28'),

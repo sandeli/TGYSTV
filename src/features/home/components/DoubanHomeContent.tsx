@@ -72,7 +72,12 @@ function DoubanSection({ category }: { category: DoubanCategory }) {
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    fetchDoubanCategory(category).then(result => {
+    // 先上缓存名单，后台回源拿到最新名单再回填（每次打开首页都更新）
+    fetchDoubanCategory(category, fresh => {
+      if (cancelled) return
+      setItems(fresh)
+      setLoading(false)
+    }).then(result => {
       if (cancelled) return
       setItems(result)
       setLoading(false)

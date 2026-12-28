@@ -61,8 +61,10 @@ const FULL_PAGE_CHUNK = 20
 // ===== 持久缓存 + 并发治理（稳定性改进）=====
 // 背景：首页 9 个分类同时请求豆瓣且零持久缓存时，会间歇性撞上豆瓣限流，
 // 表现为随机分类整块消失。借鉴 KVideo 的「缓存 1 小时」思路，落到客户端实现：
-// - 成功结果写入 localStorage（TTL 1 小时），刷新/重开浏览器直接命中，不再每次回源
-// - 过期数据先返回展示、后台静默刷新（SWR）；刷新失败继续用旧数据，板块不消失
+// - 成功结果写入 localStorage（TTL 1 小时），刷新/重开浏览器先命中旧名单立即上屏
+// - 首页每次打开都在后台回源刷新，拿到最新名单经 onUpdate 回填页面（SWR）；
+//   只更新缓存不回填的话，页面要等下次进入才变新，用户看到的永远是上一份名单
+// - 刷新失败继续用旧数据，板块不消失
 // - 内存缓存保留作第一层（同一会话内切页返回零延迟）
 // - 在途请求并发上限 3（信号量排队），避免 9 连发加重限流；单请求 8 秒超时、失败退避重试 1 次
 const CACHE_TTL_MS = 60 * 60 * 1000
@@ -120,6 +122,10 @@ function releaseSlot() {
 
 // 同一分类的在途请求去重（内存缓存未命中且并发调用时只发一次）
 const inflight = new Map<string, Promise<DoubanSubject[]>>()
+
+// 每个缓存键最近一次回源时间：首页切页来回时 60 秒内不重复回源，避免刷豆瓣限流
+const lastFetchAt = new Map<string, number>()
+const REVALIDATE_MIN_INTERVAL_MS = 60 * 1000
 
 function cacheKey(category: DoubanCategory) {
   const proxy = doubanProxyConfig()
@@ -343,6 +349,7 @@ async function fetchCategoryFromNetwork(
     if (items) {
       cache.set(key, items)
       writeStoredCache(key, items)
+      lastFetchAt.set(key, Date.now())
       return items
     }
   }
@@ -380,6 +387,7 @@ async function fetchCategoryFullFromNetwork(
     const result = merged.slice(0, FULL_PAGE_SIZE)
     cache.set(key, result)
     writeStoredCache(key, result)
+    lastFetchAt.set(key, Date.now())
     return result
   }
   return []
@@ -398,20 +406,45 @@ async function fetchWithSwrCache(
     onPartial?: DoubanPartialHandler,
   ) => Promise<DoubanSubject[]>,
   onPartial?: DoubanPartialHandler,
+  onUpdate?: DoubanPartialHandler,
 ): Promise<DoubanSubject[]> {
+  // 后台回源刷新：拿到最新名单后经 onUpdate 回填已上屏的旧名单；
+  // 60 秒内刚回源过则跳过（切页来回不重复刷），失败保留旧数据不回填
+  const revalidate = () => {
+    const pending = inflight.get(key)
+    if (pending) {
+      if (onUpdate) {
+        void pending.then(items => {
+          if (items.length) onUpdate(items)
+        })
+      }
+      return
+    }
+    if (Date.now() - (lastFetchAt.get(key) ?? 0) < REVALIDATE_MIN_INTERVAL_MS) return
+    lastFetchAt.set(key, Date.now())
+    const p = networkFetch(category, key)
+      .then(items => {
+        if (items.length) onUpdate?.(items)
+        return items
+      })
+      .finally(() => inflight.delete(key))
+    inflight.set(key, p)
+    void p
+  }
+
   const memHit = cache.get(key)
-  if (memHit) return memHit
+  if (memHit) {
+    if (onUpdate) revalidate()
+    return memHit
+  }
 
   const stored = readStoredCache(key)
   if (stored && stored.items.length) {
     cache.set(key, stored.items)
-    if (Date.now() - stored.at < CACHE_TTL_MS) return stored.items
-    // 已过期：先返回旧数据展示，后台刷新供下次使用（失败则保留旧数据）
-    if (!inflight.has(key)) {
-      const p = networkFetch(category, key).finally(() => inflight.delete(key))
-      inflight.set(key, p)
-      void p
-    }
+    if (!lastFetchAt.has(key)) lastFetchAt.set(key, stored.at)
+    const expired = Date.now() - stored.at >= CACHE_TTL_MS
+    // 首页（传 onUpdate）每次打开都后台刷新并回填；未传回调时仅过期才后台刷新
+    if (expired || onUpdate) revalidate()
     return stored.items
   }
 
@@ -422,8 +455,12 @@ async function fetchWithSwrCache(
   return request
 }
 
-export async function fetchDoubanCategory(category: DoubanCategory): Promise<DoubanSubject[]> {
-  return fetchWithSwrCache(category, cacheKey(category), fetchCategoryFromNetwork)
+/** 首页板块：先返回缓存名单立即上屏，后台回源后经 onUpdate 回填最新名单 */
+export async function fetchDoubanCategory(
+  category: DoubanCategory,
+  onUpdate?: DoubanPartialHandler,
+): Promise<DoubanSubject[]> {
+  return fetchWithSwrCache(category, cacheKey(category), fetchCategoryFromNetwork, undefined, onUpdate)
 }
 
 /** 拉取一个分类的整页条目（FULL_PAGE_SIZE 条，上下排列整页展示用）：缓存策略同首页版，缓存键独立；传 onPartial 可边拉边显示 */
