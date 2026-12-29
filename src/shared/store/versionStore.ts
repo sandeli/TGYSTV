@@ -57,6 +57,16 @@ const formatDate = (dateStr: string) => {
 // 版本更新历史
 const VERSION_UPDATES: VersionUpdate[] = [
   {
+    version: '2.43.3',
+    title: '修「再次打开」电报通知不触发',
+    date: formatDate('2026-12-29'),
+    features: [],
+    fixes: [
+      'iPad 把网页放后台再打开不发「再次打开」通知：后台定时复查会把最近活跃每分钟刷新掉，离开间隔永远算不够。改为后台不复查、切后台报备离开时刻、切回前台按真实间隔判断。',
+    ],
+    breaking: [],
+  },
+  {
     version: '2.43.2',
     title: '首页图片墙每次打开更新到最新',
     date: formatDate('2026-12-28'),

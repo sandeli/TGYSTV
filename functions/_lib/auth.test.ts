@@ -23,6 +23,7 @@ import {
   generateCaptchaCode,
   nowSeconds,
   shouldNotifyResume,
+  decideResumeTouch,
   RESUME_NOTIFY_GAP_SECONDS,
   verifyCaptchaChallenge,
   readSiteBehavior,
@@ -647,5 +648,21 @@ describe('再次打开电报通知判断', () => {
 
   it('无活跃记录（老会话首次）不通知', () => {
     expect(shouldNotifyResume(null, 1_800_000_000)).toBe(false)
+  })
+})
+
+
+describe('再次打开触碰决策（可见性）', () => {
+  const now = 1_800_000_000
+  it('前台且离开超 30 分钟才通知', () => {
+    expect(decideResumeTouch('visible', now - 31 * 60, now)).toBe('notify')
+    expect(decideResumeTouch('visible', now - 60, now)).toBe('touch')
+    expect(decideResumeTouch('visible', null, now)).toBe('touch')
+  })
+  it('切后台只记离开时刻，不通知', () => {
+    expect(decideResumeTouch('hidden', now - 3600, now)).toBe('touch')
+  })
+  it('无可见性标记（旧版页面后台定时器）不记活跃', () => {
+    expect(decideResumeTouch(null, now - 3600, now)).toBe('none')
   })
 })

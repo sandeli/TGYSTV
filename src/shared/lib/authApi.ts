@@ -274,8 +274,19 @@ export function registerAccount(
   })
 }
 
-export async function fetchMe(token: string): Promise<AuthUser> {
-  const data = await request<{ user: AuthUser }>('/api/auth/me', undefined, token)
+export async function fetchMe(
+  token: string,
+  visibility?: 'visible' | 'hidden',
+): Promise<AuthUser> {
+  // 可见性随请求上报：服务端据此记活跃/判「再次打开」通知；
+  // 切后台的报备带 keepalive，页面被系统冻结前也能发出去
+  const data = await request<{ user: AuthUser }>(
+    '/api/auth/me',
+    visibility
+      ? { headers: { 'X-TGYS-Visibility': visibility }, keepalive: visibility === 'hidden' }
+      : undefined,
+    token,
+  )
   return data.user
 }
 

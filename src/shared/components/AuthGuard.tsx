@@ -223,23 +223,30 @@ export default function AuthGuard({ children }: AuthGuardProps) {
   useEffect(() => {
     if (!isAuthenticated || gateMode !== 'server') return
     let cancelled = false
-    const revalidate = async () => {
-      const result = await revalidateSession()
-      if (!cancelled && result === 'invalid') {
+    const revalidate = async (visibility: 'visible' | 'hidden') => {
+      const result = await revalidateSession(visibility)
+      if (!cancelled && visibility === 'visible' && result === 'invalid') {
         setIsAuthenticated(false)
         // 刷新公开配置：若是关站导致的失效，登录门要立刻换成维护页而不是普通登录框
         void probeConfig()
       }
     }
-    const timer = window.setInterval(() => void revalidate(), 60_000)
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') void revalidate()
+    // 后台不跑定时复查：iPad 上后台定时器不会停，照跑会把「最近活跃」
+    // 每分钟刷新掉，离开再久回来也不触发「再次打开」电报通知
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void revalidate('visible')
+    }, 60_000)
+    const onVisibilityChange = () => {
+      // 切后台报备离开时刻，切回前台立即复查（服务端据间隔判是否通知）
+      void revalidate(document.visibilityState === 'visible' ? 'visible' : 'hidden')
     }
-    document.addEventListener('visibilitychange', onVisible)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    // 刚打开/刷新页面时立刻报一次前台活跃（「再次打开」通知不等 60 秒定时器）
+    if (document.visibilityState === 'visible') void revalidate('visible')
     return () => {
       cancelled = true
       window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisible)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [isAuthenticated, gateMode, revalidateSession, probeConfig])
 

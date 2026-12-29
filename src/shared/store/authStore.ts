@@ -60,7 +60,7 @@ interface AuthActions {
   setLoginWallRequested: (requested: boolean) => void
   validateSession: () => Promise<boolean>
   /** 定时复查：ok 正常 / invalid 会话已失效（被踢、禁用、到期）/ error 网络异常（不清会话） */
-  revalidateSession: () => Promise<'ok' | 'invalid' | 'error'>
+  revalidateSession: (visibility?: 'visible' | 'hidden') => Promise<'ok' | 'invalid' | 'error'>
 }
 
 type AuthStore = AuthState & AuthActions
@@ -174,11 +174,11 @@ export const useAuthStore = create<AuthStore>()(
         set({ loginWallRequested: requested })
       },
 
-      revalidateSession: async () => {
+      revalidateSession: async visibility => {
         const state = get()
         if (state.authMode !== 'server' || !state.token) return 'ok'
         try {
-          const user = await fetchMe(state.token)
+          const user = await fetchMe(state.token, visibility)
           set({ user })
           return 'ok'
         } catch (error) {

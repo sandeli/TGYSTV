@@ -1254,12 +1254,33 @@ export function shouldNotifyResume(
  * 客户端每 60 秒及切回前台时调 /api/auth/me，这里按会话记录最近活跃：
  * 间隔超 30 分钟且该用户开了电报通知时，补发一条「再次打开」。
  */
+export type ResumeTouchAction = 'notify' | 'touch' | 'none'
+
+/**
+ * 按页面可见性决定本次 /me 怎么记活跃（纯函数，便于测试）：
+ * - visible 且离开超阈值 → notify（发「再次打开」并更新活跃）
+ * - visible 未超阈值 / hidden（切后台瞬间报备离开时刻）→ touch（只更新活跃）
+ * - 无可见性标记（旧版页面缓存）→ none：后台定时器在 iPad 上不会停，
+ *   若照样记活跃，离开多久都会被每分钟刷新掉，永远等不到通知
+ */
+export function decideResumeTouch(
+  visibility: string | null,
+  lastSeenAt: number | null,
+  now: number,
+): ResumeTouchAction {
+  if (visibility === 'hidden') return 'touch'
+  if (visibility !== 'visible') return 'none'
+  return shouldNotifyResume(lastSeenAt, now) ? 'notify' : 'touch'
+}
+
 export async function touchSessionAndMaybeNotifyResume(
   db: D1Database,
   request: Request,
   user: SessionUser,
 ): Promise<void> {
   if (user.isMaster) return
+  const visibility = request.headers.get('x-tgys-visibility')
+  if (visibility !== 'visible' && visibility !== 'hidden') return
   const auth = request.headers.get('Authorization') ?? ''
   const match = auth.match(/^Bearer\s+(.+)$/i)
   if (!match) return
@@ -1274,7 +1295,7 @@ export async function touchSessionAndMaybeNotifyResume(
     .first<{ lastSeenAt: number | null; tgWatch: number | null }>()
   if (!row) return
   const now = nowSeconds()
-  if (row.tgWatch === 1 && shouldNotifyResume(row.lastSeenAt, now)) {
+  if (row.tgWatch === 1 && decideResumeTouch(visibility, row.lastSeenAt, now) === 'notify') {
     const geo = getRequestGeo(request)
     await notifyUserLoginTg(db, {
       username: user.username,
@@ -1286,8 +1307,9 @@ export async function touchSessionAndMaybeNotifyResume(
       kind: 'resume',
     }).catch(() => {})
   }
-  // 活跃时间只在变化超过 50 秒时落库（/me 每 60 秒一次，避免无谓写）
-  if (row.lastSeenAt === null || now - row.lastSeenAt > 50) {
+  // 活跃时间只在变化超过 50 秒时落库（/me 每 60 秒一次，避免无谓写）；
+  // 切后台的报备例外，离开时刻要记准，下次打开的间隔从它算起
+  if (visibility === 'hidden' || row.lastSeenAt === null || now - row.lastSeenAt > 50) {
     await db
       .prepare('UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?')
       .bind(now, tokenHash)
