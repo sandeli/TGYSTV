@@ -344,7 +344,8 @@ export default function UserManagementSettings() {
               </div>
 
               <p className="text-muted-foreground mt-2 text-sm [overflow-wrap:anywhere]">
-                最近登录：{formatTime(row.lastLoginAt)} · 共登录 {row.loginCount} 次 · 观看{' '}
+                最近登录：{formatTime(row.lastLoginAt)} · 共登录 {row.loginCount} 次 · 最近活跃：
+                {formatTime(Math.max(row.lastSeenAt ?? 0, row.lastWatchAt ?? 0) || null)} · 观看{' '}
                 {row.watchCount} 部 · 有效期：{formatExpiry(row.expiresAt).text}
                 {row.lastWatchTitle
                   ? ` · 最近观看《${row.lastWatchTitle}》（${formatTime(row.lastWatchAt)}）`
@@ -430,7 +431,7 @@ export default function UserManagementSettings() {
                       <div className="mb-5 flex flex-wrap items-center gap-2">
                         <span className="text-sm font-semibold">电报上线通知</span>
                         <span className="text-muted-foreground text-sm">
-                          开启后，该用户每次登录都会给管理员的 Telegram 发一条上线消息（只报上线；机器人需先在「站点设置」里配好）
+                          开启后，该用户登录、或离开超过 30 分钟再打开观看，都会给管理员的 Telegram 发一条上线消息（只报上线；机器人需先在「站点设置」里配好）
                         </span>
                         <span className="ml-auto">
                           <Switch

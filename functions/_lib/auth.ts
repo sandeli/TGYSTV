@@ -1209,6 +1209,7 @@ export async function notifyUserLoginTg(
     city: string
     at: number
     kind?: 'login' | 'resume'
+    watchTitle?: string
   },
 ): Promise<void> {
   const { botToken, chatId } = await readTgNotifyConfig(db)
@@ -1229,6 +1230,7 @@ export async function notifyUserLoginTg(
     `用户：${info.username}`,
     `时间：${when}（北京时间）`,
   ]
+  if (info.watchTitle) lines.push(`正在观看：《${info.watchTitle}》`)
   if (place) lines.push(`地点：${place}`)
   if (info.ip) lines.push(`IP：${info.ip}`)
   await sendTelegramMessage(botToken, chatId, lines.join('\n'))
@@ -1310,6 +1312,54 @@ export async function touchSessionAndMaybeNotifyResume(
   // 活跃时间只在变化超过 50 秒时落库（/me 每 60 秒一次，避免无谓写）；
   // 切后台的报备例外，离开时刻要记准，下次打开的间隔从它算起
   if (visibility === 'hidden' || row.lastSeenAt === null || now - row.lastSeenAt > 50) {
+    await db
+      .prepare('UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?')
+      .bind(now, tokenHash)
+      .run()
+  }
+}
+
+/**
+ * 观看上报时的活跃触碰 + 「再次打开」通知。
+ * 背景：用户 iPad 上的页面可能还是旧版缓存，不报可见性，/me 那条路记不到活跃；
+ * 但只要开始播放就会上报观看记录，这里按同一间隔口径补发通知，旧页面也生效。
+ */
+export async function touchSessionOnWatch(
+  db: D1Database,
+  request: Request,
+  user: SessionUser,
+  watchTitle: string,
+): Promise<void> {
+  if (user.isMaster) return
+  const auth = request.headers.get('Authorization') ?? ''
+  const match = auth.match(/^Bearer\s+(.+)$/i)
+  if (!match) return
+  const tokenHash = await sha256Hex(match[1].trim())
+  const row = await db
+    .prepare(
+      `SELECT s.last_seen_at AS lastSeenAt, u.tg_watch AS tgWatch
+       FROM sessions s LEFT JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = ?`,
+    )
+    .bind(tokenHash)
+    .first<{ lastSeenAt: number | null; tgWatch: number | null }>()
+  if (!row) return
+  const now = nowSeconds()
+  const notify = row.tgWatch === 1 && shouldNotifyResume(row.lastSeenAt, now)
+  if (notify) {
+    const geo = getRequestGeo(request)
+    await notifyUserLoginTg(db, {
+      username: user.username,
+      ip: request.headers.get('cf-connecting-ip') ?? '',
+      country: geo.country,
+      region: geo.region,
+      city: geo.city,
+      at: now,
+      kind: 'resume',
+      watchTitle,
+    }).catch(() => {})
+  }
+  if (notify || row.lastSeenAt === null || now - row.lastSeenAt > 50) {
     await db
       .prepare('UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?')
       .bind(now, tokenHash)

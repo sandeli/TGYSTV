@@ -720,7 +720,7 @@ export default function AdminPage() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-semibold">电报上线通知</span>
           <span className="text-muted-foreground text-xs">
-            在用户管理里给某个用户打开「电报通知」后，他每次登录都会给下面的 Chat 发一条上线消息（只报上线，不报下线）
+            在用户管理里给某个用户打开「电报通知」后，他登录、或离开超过 30 分钟再打开观看，都会给下面的 Chat 发一条上线消息（只报上线，不报下线）
           </span>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">

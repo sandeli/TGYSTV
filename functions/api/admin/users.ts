@@ -58,7 +58,8 @@ export const onRequest = async (context: PagesContext) => {
               (SELECT COUNT(*) FROM login_logs l WHERE l.user_id = u.id) AS loginCount,
               (SELECT COUNT(*) FROM watch_records w WHERE w.user_id = u.id) AS watchCount,
               (SELECT MAX(w.updated_at) FROM watch_records w WHERE w.user_id = u.id) AS lastWatchAt,
-              (SELECT w2.title FROM watch_records w2 WHERE w2.user_id = u.id ORDER BY w2.updated_at DESC LIMIT 1) AS lastWatchTitle
+              (SELECT w2.title FROM watch_records w2 WHERE w2.user_id = u.id ORDER BY w2.updated_at DESC LIMIT 1) AS lastWatchTitle,
+              (SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id) AS lastSeenAt
        FROM users u
        ORDER BY u.created_at DESC
        LIMIT 500`,

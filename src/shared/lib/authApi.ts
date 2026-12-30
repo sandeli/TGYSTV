@@ -324,6 +324,7 @@ export interface AdminUserRow {
   watchCount: number
   lastWatchAt: number | null
   lastWatchTitle: string | null
+  lastSeenAt: number | null
 }
 
 export interface AdminLoginLog {

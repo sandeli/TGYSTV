@@ -5,6 +5,7 @@ import {
   nowSeconds,
   readJson,
   requireUser,
+  touchSessionOnWatch,
   type PagesContext,
 } from '../../_lib/auth'
 
@@ -69,6 +70,10 @@ export const onRequest = async (context: PagesContext) => {
       now,
     )
     .run()
+
+  // 开始观看也算上线：离开超 30 分钟后第一次上报，补发「再次打开」电报
+  const touchPromise = touchSessionOnWatch(db, context.request, user, title).catch(() => {})
+  if (typeof context.waitUntil === 'function') context.waitUntil(touchPromise)
 
   return json({ ok: true })
 }

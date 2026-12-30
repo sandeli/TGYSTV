@@ -57,6 +57,18 @@ const formatDate = (dateStr: string) => {
 // 版本更新历史
 const VERSION_UPDATES: VersionUpdate[] = [
   {
+    version: '2.43.4',
+    title: '开始观看也报「再次打开」，后台加最近活跃',
+    date: formatDate('2026-12-30'),
+    features: [
+      '用户管理明细新增「最近活跃」：免登录直接打开观看不再只有旧的登录记录可看。',
+    ],
+    fixes: [
+      '旧版页面缓存不报可见性时「再次打开」电报仍不触发：开始播放上报观看时按同一间隔口径补发，通知带正在观看的片名。',
+    ],
+    breaking: [],
+  },
+  {
     version: '2.43.3',
     title: '修「再次打开」电报通知不触发',
     date: formatDate('2026-12-29'),
